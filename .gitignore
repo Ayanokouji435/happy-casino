@@ -1,0 +1,90 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+out/
+release/
+*.tsbuildinfo
+
+# Electron
+apps/*/dist-electron/
+apps/*/release/
+
+# Prisma
+server/prisma/*.db
+server/prisma/*.db-journal
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Testing
+coverage/
+.nyc_output/
+/server/test/
+/apps/machine-app/tests/
+*.test.*
+*.spec.ts
+*.spec.tsx
+*.spec.js
+*.spec.cjs
+
+# Local credentials and data
+/CREDENTIALS.md
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# Local records, retired modules and empty placeholders
+/.doublecheck-spec.md
+/.github/workflows/build-client.yml
+/.github/workflows/build-owner.yml
+/.github/workflows/build-server.yml
+/docker/docker-compose.yml
+/docker/postgres/init.sql
+/server/PHASE1.md
+/server/PHASE2-SPEC.md
+/server/prisma/phase1-additive.sql
+/server/prisma/phase2-additive.sql
+/server/prisma/phase2-generated.sql
+/server/src/modules/orders/orders.gateway.ts
+/apps/client-app/src/renderer/api/mock.ts
+
+# Turborepo
+.turbo/
+
+# Vite
+.vite/
+
+# Misc
+*.local
+verify.ps1

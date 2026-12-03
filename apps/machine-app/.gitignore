@@ -1,0 +1,10 @@
+# Local runtime configuration may contain deployment details.
+.env
+
+# Python interpreter/cache and local PyInstaller outputs.
+venv/
+__pycache__/
+*.py[cod]
+.pyinstaller/
+build/
+dist/

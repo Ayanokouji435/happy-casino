@@ -1,0 +1,36 @@
+{
+  appId: 'com.happycasino.client',
+  productName: 'Happy Casino Client',
+  copyright: 'Copyright (c) 2026 Happy Casino',
+  directories: {
+    output: 'release',
+  },
+  files: [
+    'dist/**/*',
+    'dist-electron/**/*',
+    '!**/*.map',
+  ],
+  extraMetadata: {
+    main: 'dist-electron/main/index.js',
+  },
+  asar: true,
+  win: {
+    target: [
+      { target: 'nsis', arch: ['x64'] },
+      { target: 'portable', arch: ['x64'] },
+    ],
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    shortcutName: 'Happy Casino Client',
+    artifactName: 'HappyCasino-Client-Setup-${version}.${ext}',
+    deleteAppDataOnUninstall: false,
+  },
+  portable: {
+    artifactName: 'HappyCasino-Client-Portable-${version}.${ext}',
+  },
+}

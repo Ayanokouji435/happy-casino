@@ -1,0 +1,84 @@
+# Production topology. No secrets/default credentials and no automatic schema writes.
+# Select an explicit project name; never reuse the development project's volume.
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  PORT: "3000"
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be explicitly configured}
+  POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-public}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be a cryptographically generated production secret}
+  CHECKPOINT_DISABLE: "1"
+  PRISMA_HIDE_UPDATE_MESSAGE: "1"
+
+services:
+  postgres:
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be explicitly configured}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be explicitly configured}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be explicitly configured}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    image: ${BACKEND_IMAGE:-happy-casino-backend:local}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: runtime
+    environment:
+      <<: *backend-environment
+      POSTGRES_USER: ${APP_DATABASE_USER:?APP_DATABASE_USER must be distinct from bootstrap owner}
+      POSTGRES_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD must be distinct and explicitly generated}
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+
+  initialize:
+    profiles: [bootstrap]
+    image: ${BACKEND_TOOLS_IMAGE:-happy-casino-backend-tools:local}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: tools
+    user: "1000:1000"
+    entrypoint: [node, server/container/initialize.cjs]
+    environment:
+      <<: *backend-environment
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be explicitly configured}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be explicitly configured}
+      APP_DATABASE_USER: ${APP_DATABASE_USER:?APP_DATABASE_USER must be distinct from bootstrap owner}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD must be distinct and explicitly generated}
+      INIT_EMPTY_DATABASE: ${INIT_EMPTY_DATABASE:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /home/node/.cache:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: "no"
+
+volumes:
+  postgres_data:

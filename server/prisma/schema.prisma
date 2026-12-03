@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  ACCOUNTANT
+  PIT_BOSS
+  BARTENDER
+  WAITER
+  DEALER
+  CLIENT
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  BET
+  WIN
+  DRINK_PURCHASE
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  username     String        @unique
+  firstName    String?
+  lastName     String?
+  password     String
+  role         Role          @default(CLIENT)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  wallet       Wallet?
+  bets         Bet[]
+  transactions Transaction[]
+  orders       Order[]       @relation("ClientOrders")
+  deliveredOrders Order[]    @relation("WaiterOrders")
+  assignedTable  Table?       @relation("TableDealer")
+  physicalRounds PhysicalRound[] @relation("PhysicalDealer")
+  closedPhysicalRounds PhysicalRound[] @relation("PhysicalCloser")
+  gameRounds     GameRound[]
+  commands       ClientCommand[]
+}
+
+model Wallet {
+  id        String        @id @default(uuid())
+  userId    String        @unique
+  balance   Float         @default(0)
+  currency  String        @default("USD")
+  updatedAt DateTime      @updatedAt
+  
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+}
+
+model Transaction {
+  id            String          @id @default(uuid())
+  userId        String
+  walletId      String
+  type          TransactionType
+  amount        Float
+  balanceBefore Float
+  balanceAfter  Float
+  description   String?
+  createdAt     DateTime        @default(now())
+  
+  user   User   @relation(fields: [userId], references: [id])
+  wallet Wallet @relation(fields: [walletId], references: [id])
+}
+
+model Game {
+  id          String   @id @default(uuid())
+  name        String
+  type        String
+  minBet      Float    @default(1)
+  maxBet      Float    @default(1000)
+  isActive    Boolean  @default(true)
+  bets        Bet[]
+  rounds      GameRound[]
+}
+
+model Bet {
+  id        String    @id @default(uuid())
+  userId    String
+  gameId    String
+  amount    Float
+  status    BetStatus @default(PENDING)
+  payout    Float     @default(0)
+  createdAt DateTime  @default(now())
+  
+  user User @relation(fields: [userId], references: [id])
+  game Game @relation(fields: [gameId], references: [id])
+  round GameRound?
+}
+
+// Additive persistence only: never convert or reset historical wallet/ledger columns.
+model GameRound {
+  id        String   @id @default(uuid())
+  userId    String
+  gameId    String
+  betId     String   @unique
+  amount    Float
+  payout    Float    @default(0)
+  status    String
+  version   Int      @default(0)
+  state     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  settledAt DateTime? // Explicit settlement only; historical rows remain null, never backfilled.
+  user      User     @relation(fields: [userId], references: [id])
+  game      Game     @relation(fields: [gameId], references: [id])
+  bet       Bet      @relation(fields: [betId], references: [id])
+  @@index([userId, status])
+}
+
+model ClientCommand {
+  id          String   @id @default(uuid())
+  userId      String
+  requestId   String
+  fingerprint String
+  response    Json
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+  @@unique([userId, requestId])
+}
+
+// --- NUEVAS ENTIDADES PARA EL CASINO FÃƒÆ’Ã‚ÂSICO ---
+
+model Table {
+  id        String    @id @default(uuid())
+  number    Int       @unique
+  isOccupied Boolean  @default(false)
+  dealerId  String?   @unique
+  dealer    User?     @relation("TableDealer", fields: [dealerId], references: [id])
+  physicalRounds PhysicalRound[]
+  orders    Order[]
+}
+
+// Durable staff-operated table sessions, distinct from financial GameRound.
+model PhysicalRound {
+  id             String   @id @default(uuid())
+  tableId        String
+  dealerId       String
+  startedAt      DateTime @default(now())
+  endedAt        DateTime?
+  durationMs     BigInt?
+  version        Int      @default(0)
+  endedById      String?
+  finishReason   String?
+  // Non-null only while open: database uniqueness survives processes/restarts.
+  activeTableId  String?  @unique
+  activeDealerId String?  @unique
+  table          Table    @relation(fields: [tableId], references: [id])
+  dealer         User     @relation("PhysicalDealer", fields: [dealerId], references: [id])
+  endedBy        User?    @relation("PhysicalCloser", fields: [endedById], references: [id], onDelete: Restrict)
+  @@index([tableId, startedAt])
+  @@index([dealerId, startedAt])
+}
+
+model Product {
+  id        String      @id @default(uuid())
+  name      String
+  category  String      // Ej: "Cerveza", "CÃƒÆ’Ã‚Â³ctel", "Refresco"
+  price     Float
+  stock     Int         @default(100)
+  imageUrl  String?
+  orderItems OrderItem[]
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  clientId    String
+  tableId     String
+  waiterId    String?     // Empleado que lo entrega
+  status      OrderStatus @default(PENDING)
+  total       Float       @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  client      User        @relation("ClientOrders", fields: [clientId], references: [id])
+  waiter      User?       @relation("WaiterOrders", fields: [waiterId], references: [id])
+  table       Table       @relation(fields: [tableId], references: [id])
+  items       OrderItem[]
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  productId   String
+  quantity    Int      @default(1)
+  price       Float    // Precio al momento de la compra
+
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+}
+model Machine {
+  id           String    @id @default(uuid())
+  serialNumber String    @unique
+  name         String
+  section      String
+  number       Int
+  ipAddress    String?
+  isActive     Boolean   @default(true)
+  lastPing     DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+}

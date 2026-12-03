@@ -1,0 +1,75 @@
+{
+  "name": "happy-casino",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Happy Casino - Monorepo (Client App, Owner App, Server)",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm run dev --workspace=@happy-casino/client-app",
+    "dev:owner": "npm run dev --workspace=@happy-casino/owner-app",
+    "dev:server": "npm run start:dev --workspace=@happy-casino/server",
+    "build:client": "npm run build --workspace=@happy-casino/client-app",
+    "build:owner": "npm run build --workspace=@happy-casino/owner-app",
+    "build:server": "npm run build --workspace=@happy-casino/server",
+    "build:all": "npm run build:client && npm run build:owner && npm run build:server",
+    "dist:client": "npm run dist --workspace=@happy-casino/client-app",
+    "dist:owner": "npm run dist --workspace=@happy-casino/owner-app",
+    "dist:all": "npm run dist:client && npm run dist:owner",
+    "db:up": "docker compose -f docker/docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f docker/docker-compose.dev.yml down",
+    "db:migrate": "npm run prisma:migrate --workspace=@happy-casino/server --",
+    "db:seed": "npm run prisma:seed --workspace=@happy-casino/server",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "typescript": "^5.5.4"
+  },
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
+  },
+  "overrides": {
+    "qs@>=6 <6.16.1": "6.16.2",
+    "multer@2": "2.5.0",
+    "lodash@4": "4.18.1",
+    "glob@10": "10.5.0",
+    "picomatch@>=4.0.0 <4.0.4": "4.0.7",
+    "external-editor@3": {
+      "tmp": "0.2.7"
+    },
+    "exceljs": {
+      "uuid": "11.1.1"
+    },
+    "node-gyp": {
+      "tar": "file:tools/node-gyp-tar"
+    },
+    "app-builder-lib": {
+      "tar": "8.0.5",
+      "minimatch@10": "11.0.10"
+    },
+    "@nestjs/cli": {
+      "glob": "14.0.7"
+    },
+    "glob@14.0.7": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch@9": "11.0.10"
+    }
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "electron@45.1.0": true,
+    "@prisma/client@5.22.0": true,
+    "bcrypt@6.0.0": true,
+    "prisma@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "@nestjs/core@11.2.12": true
+  }
+}

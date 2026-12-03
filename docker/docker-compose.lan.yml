@@ -1,0 +1,20 @@
+# Start together with the root compose file using the Windows server installer.
+services:
+  api:
+    environment:
+      HAPPY_CASINO_TLS_PFX: /run/happy-casino/tls/server.pfx
+      HAPPY_CASINO_TLS_CERT: /run/happy-casino/tls/server.pem
+      HAPPY_CASINO_TLS_HOST: ${HC_SERVER_IP:?Server LAN IPv4 is required}
+      HAPPY_CASINO_TLS_PASSPHRASE: ${HC_TLS_PASSPHRASE:?TLS secret is required}
+    ports: !override
+      - target: 3000
+        published: "${HC_HTTPS_PORT:?Server HTTPS port is required}"
+        host_ip: "${HC_SERVER_IP:?Server LAN IPv4 is required}"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: "${HC_TLS_DIR:?Server TLS directory is required}"
+        target: /run/happy-casino/tls
+        read_only: true
+        bind:
+          create_host_path: false
