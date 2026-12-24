@@ -29,7 +29,14 @@ Necesitas Node.js 24, npm y Docker Desktop en modo Linux. Desde la raíz, con un
 
 ```powershell
 npm ci
-Copy-Item server/.env.example server/.env
+if (!(Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
+```
+
+En `server/.env`, sustituye `REEMPLAZAR` en `DATABASE_URL` por una contraseña propia con los caracteres especiales codificados para URL. Docker toma la contraseña de esa misma dirección. Si el volumen ya existe, usa la contraseña actual de PostgreSQL. Editar el archivo no cambia la contraseña del volumen.
+
+Para cargar los datos de demostración, configura `NODE_ENV=development` y las seis variables `SEED_PASSWORD_*` con contraseñas individuales. El seed conserva las cuentas existentes.
+
+```powershell
 npm run db:up
 npm exec --workspace=@happy-casino/server -- prisma db push
 npm exec --workspace=@happy-casino/server -- prisma db execute --file prisma/phase2-constraints.sql --schema prisma/schema.prisma

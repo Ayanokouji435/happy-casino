@@ -10,17 +10,22 @@ const prisma = new PrismaClient();
 async function main() {
   if (process.env.NODE_ENV !== 'development') throw new Error('Seed de demostración permitido únicamente en desarrollo explícito (NODE_ENV=development)');
   const users = [
-    { email: 'admin@happy.com', username: 'admin', role: Role.ADMIN, pass: process.env.SEED_PASSWORD_ADMIN || 'admin123' },
-    { email: 'gerente@happy.com', username: 'gerente', role: Role.MANAGER, pass: process.env.SEED_PASSWORD_MANAGER || 'gerente123' },
-    { email: 'contador@happy.com', username: 'contador', role: Role.ACCOUNTANT, pass: process.env.SEED_PASSWORD_ACCOUNTANT || 'contador123' },
-    { email: 'cantinero@happy.com', username: 'cantinero', role: Role.BARTENDER, pass: process.env.SEED_PASSWORD_BARTENDER || 'cantinero123' },
-    { email: 'mesero@happy.com', username: 'mesero', role: Role.WAITER, pass: process.env.SEED_PASSWORD_WAITER || 'mesero123' },
-    { email: 'demo@happy.com', username: 'demo', role: Role.CLIENT, pass: process.env.SEED_PASSWORD_CLIENT || 'demo1234' },
-  ];
+    { username: 'admin', role: Role.ADMIN },
+    { username: 'gerente', role: Role.MANAGER },
+    { username: 'contador', role: Role.ACCOUNTANT },
+    { username: 'cantinero', role: Role.BARTENDER },
+    { username: 'mesero', role: Role.WAITER },
+    { username: 'demo', role: Role.CLIENT },
+  ].map(({ username, role }) => {
+    const key = `SEED_PASSWORD_${role}`;
+    const pass = process.env[key];
+    if (!pass?.trim()) throw new Error(`Configura ${key} en server/.env antes de ejecutar el seed.`);
+    return { username, role, email: `${username}@example.com`, pass };
+  });
 
   for (const u of users) {
-    // Never overwrite credentials, roles or balances of accounts already present.
-    if (await prisma.user.findUnique({ where: { email: u.email } })) continue;
+    // Older demo accounts used the same usernames with a different email domain.
+    if (await prisma.user.findFirst({ where: { OR: [{ email: u.email }, { username: u.username }] } })) continue;
     const hash = await bcrypt.hash(u.pass, 10);
     await prisma.$transaction(async tx => {
       const balance = u.role === Role.CLIENT ? 1000 : 0;
