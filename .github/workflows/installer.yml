@@ -1,0 +1,92 @@
+name: Instalador de Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Compilar y probar
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prisma:generate --workspace=@happy-casino/server
+      - run: npm run build:server
+      - run: node tools/check-arcade.cjs
+      - name: Compilar Cliente y Administración y empaquetar el servidor
+        shell: pwsh
+        run: |
+          $d = $env:RUNNER_TEMP
+          $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis%402.0.4/nsis-bundle-3.13.tar.gz'
+          $archive = Join-Path $d 'nsis.tar.gz'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne 'c18e9ad9684cf4c5bbd7b768cbf1b056d40771d7bd9ae1b513346452decf89d2') { throw 'SHA-256 incorrecto para NSIS' }
+          tar -xzf $archive -C $d nsis-bundle/windows
+          if ($LASTEXITCODE) { throw 'Error al descomprimir NSIS' }
+          $env:NSISDIR = Join-Path $d 'nsis-bundle/windows'
+          $env:MAKENSIS = Join-Path $env:NSISDIR 'makensis.exe'
+          npm run dist:server
+          if ($LASTEXITCODE) { throw 'Error al generar el instalador' }
+          $files = @(Get-ChildItem release/HappyCasino-Server-Setup-*.exe -File)
+          if ($files.Count -ne 1) { throw 'Se esperaba un solo instalador' }
+          $file = $files[0]
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)`n" | Set-Content -Encoding ascii -NoNewline -Path release/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: HappyCasino-Windows-x64
+          path: |
+            release/HappyCasino-Server-Setup-*.exe
+            release/SHA256SUMS
+          if-no-files-found: error
+
+  provenance:
+    name: Certificar y verificar procedencia
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: HappyCasino-Windows-x64
+      - name: Comprobar integridad
+        run: sha256sum --check --strict SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: provenance
+        with:
+          subject-path: HappyCasino-Server-Setup-*.exe
+          create-storage-record: false
+      - name: Verificar el ejecutable contra el commit de esta ejecución
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          gh attestation verify HappyCasino-Server-Setup-*.exe \
+            --repo "$GITHUB_REPOSITORY" --bundle "$BUNDLE" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/installer.yml" \
+            --source-digest "$GITHUB_SHA" --source-ref "$GITHUB_REF" \
+            --deny-self-hosted-runners
+          cp "$BUNDLE" provenance.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: HappyCasino-provenance
+          path: provenance.jsonl
+          if-no-files-found: error

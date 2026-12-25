@@ -59,6 +59,24 @@ Para abrir Administración web, ejecuta el siguiente comando en otra terminal y 
 npm run dev:owner
 ```
 
+## Instalador verificado de GitHub Actions
+
+El [flujo de Windows](https://github.com/Ayanokouji435/happy-casino/actions/workflows/installer.yml) se ejecuta al actualizar `main`, al subir etiquetas `v*` y manualmente sobre esas referencias. Compila el servidor, prueba las reglas de los juegos y empaqueta ambas interfaces web. Un segundo trabajo certifica el ejecutable y comprueba su procedencia. El flujo no modifica las publicaciones de GitHub Releases.
+
+1. Elige una ejecución correcta del commit deseado y descarga **HappyCasino-Windows-x64**. Extrae el ZIP en una carpeta vacía. Contiene el instalador y `SHA256SUMS`.
+2. Abre PowerShell en esa carpeta. Con [GitHub CLI](https://cli.github.com/) autenticada, ejecuta lo siguiente e introduce el SHA completo del commit que esperas instalar.
+
+```powershell
+$commit = Read-Host 'SHA del commit esperado (40 caracteres)'
+if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'SHA no válido' }
+$exe = @(Get-ChildItem -File HappyCasino-Server-Setup-*.exe)
+if ($exe.Count -ne 1) { throw 'Se esperaba un solo instalador' }
+gh attestation verify $exe[0].FullName --repo Ayanokouji435/happy-casino --signer-workflow Ayanokouji435/happy-casino/.github/workflows/installer.yml --source-digest $commit --deny-self-hosted-runners
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar el instalador. No lo ejecutes.' }
+```
+
+Para conservar la prueba, descarga también **HappyCasino-provenance**. Puedes añadir `--bundle .\provenance.jsonl` al comando anterior una vez extraído. La [verificación de procedencia](https://cli.github.com/manual/gh_attestation_verify) vincula el archivo con su compilación en GitHub. Windows comprueba por separado la firma Authenticode. El instalador original de la publicación `v0.1.0` se compiló localmente y queda fuera de este flujo.
+
 ## Compilación y empaquetado para Windows
 
 Para generar el instalador del servidor necesitas NSIS 3 en la PC de compilación. Agrega `makensis.exe` al PATH o indica la ruta completa del ejecutable en `$env:MAKENSIS`. Las terminales solo requieren un navegador.
