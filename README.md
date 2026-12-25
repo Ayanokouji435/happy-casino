@@ -61,7 +61,7 @@ npm run dev:owner
 
 ## Instalador verificado de GitHub Actions
 
-El [flujo de Windows](https://github.com/Ayanokouji435/happy-casino/actions/workflows/installer.yml) se ejecuta al actualizar `main`, al subir etiquetas `v*` y manualmente sobre esas referencias. Compila el servidor, prueba las reglas de los juegos y empaqueta ambas interfaces web. Un segundo trabajo certifica el ejecutable y comprueba su procedencia. El flujo no modifica las publicaciones de GitHub Releases.
+El [flujo de Windows](https://github.com/Ayanokouji435/happy-casino/actions/workflows/installer.yml) se ejecuta al actualizar `main`, al subir etiquetas `v*` y manualmente sobre esas referencias. Compila el servidor, prueba las reglas de los juegos y empaqueta ambas interfaces web. Un segundo trabajo certifica el ejecutable y comprueba su procedencia. Solo una etiqueta nueva activa la publicación automática en [GitHub Releases](https://github.com/Ayanokouji435/happy-casino/releases).
 
 1. Elige una ejecución correcta del commit deseado y descarga **HappyCasino-Windows-x64**. Extrae el ZIP en una carpeta vacía. Contiene el instalador y `SHA256SUMS`.
 2. Abre PowerShell en esa carpeta. Con [GitHub CLI](https://cli.github.com/) autenticada, ejecuta lo siguiente e introduce el SHA completo del commit que esperas instalar.
@@ -75,7 +75,13 @@ gh attestation verify $exe[0].FullName --repo Ayanokouji435/happy-casino --signe
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar el instalador. No lo ejecutes.' }
 ```
 
-Para conservar la prueba, descarga también **HappyCasino-provenance**. Puedes añadir `--bundle .\provenance.jsonl` al comando anterior una vez extraído. La [verificación de procedencia](https://cli.github.com/manual/gh_attestation_verify) vincula el archivo con su compilación en GitHub. Windows comprueba por separado la firma Authenticode. El instalador original de la publicación `v0.1.0` se compiló localmente y queda fuera de este flujo.
+Para conservar la prueba, descarga también **HappyCasino-provenance**. Puedes añadir `--bundle .\provenance.jsonl` al comando anterior una vez extraído. La [verificación de procedencia](https://cli.github.com/manual/gh_attestation_verify) vincula el archivo con su compilación en GitHub. Windows comprueba por separado la firma Authenticode. En `v0.1.0` se sustituyó el ejecutable original por el de la [compilación b690f9e](https://github.com/Ayanokouji435/happy-casino/actions/runs/51843671002).
+
+### Publicar una versión
+
+1. Actualiza la versión raíz en `package.json` y `package-lock.json`, por ejemplo con `npm version 0.2.0 --no-git-tag-version`. Integra el cambio en `main` y comprueba que la compilación pase.
+2. Desde el commit que quieres distribuir, crea y sube la etiqueta correspondiente, por ejemplo `git tag v0.2.0` y `git push origin v0.2.0`. La versión debe coincidir con la etiqueta sin la `v`.
+3. Actions publica el mismo ejecutable verificado, `SHA256SUMS` y `provenance.jsonl`. Las versiones con sufijo, como `v0.2.0-rc.1`, se marcan como preliminares. El flujo conserva las publicaciones existentes y omite la publicación en ejecuciones manuales y actualizaciones de `main`.
 
 ## Compilación y empaquetado para Windows
 
