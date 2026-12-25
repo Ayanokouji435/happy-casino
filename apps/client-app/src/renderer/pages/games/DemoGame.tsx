@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, gamesApi, walletApi } from '@happy-casino/shared';
 import type { DicePick } from '@happy-casino/shared';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { invalidateBalance, refreshBalance, useAuthStore } from '../../store/auth.store';
 import { creditCents, demoBetKey, dicePickLabel, formatCredits, isNumberSet } from '../../store/demo-bet';
 import type { DemoBet, DemoGameId } from '../../store/demo-bet';
@@ -219,10 +219,10 @@ function DemoGameSession({ gameId }: { gameId: DemoGameId }) {
             )}
           </div>
           {gameId === 'keno' && <p className="text-sm text-gray-300" aria-live="polite">{shownNumbers.length} de 3 elegidos</p>}
-          <Input id={`${gameId}-stake`} label="Apuesta en créditos demo" type="number" inputMode="decimal" step="0.01"
+          <TouchInput id={`${gameId}-stake`} label="Apuesta en créditos demo" type="number" inputMode="decimal" step="0.01"
             min={availability.state === 'active' ? availability.min / 100 : undefined}
             max={availability.state === 'active' ? availability.max / 100 : undefined}
-            value={locked ? String(locked.amount) : pending ? '' : amount} onChange={event => setAmount(event.target.value)} />
+            value={locked ? String(locked.amount) : pending ? '' : amount} onValue={setAmount} />
           {!pending && availability.state === 'active' && <p className="text-sm text-gray-300">
             {!validAmount ? 'Introduce un monto válido dentro de los límites.'
               : balanceStatus !== 'current' ? 'Esperando el saldo actual.'

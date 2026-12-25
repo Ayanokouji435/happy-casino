@@ -3,6 +3,8 @@ import { useAuthStore } from './store/auth.store';
 import { AppLayout } from './components/layout/AppLayout';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
+import { arcade } from '@happy-casino/shared';
+import { Arcade } from './pages/games/Arcade';
 import { Lobby } from './pages/Lobby';
 import { Wallet } from './pages/Wallet';
 import { History } from './pages/History';
@@ -63,6 +65,7 @@ export const router = createBrowserRouter([
       { path: 'bar', element: <Protected allowedRoles={['CLIENT']}><Bar /></Protected> },
       { path: 'wallet', element: <Protected allowedRoles={['CLIENT']}><Wallet /></Protected> },
       { path: 'history', element: <Protected allowedRoles={['CLIENT']}><History /></Protected> },
+      ...arcade.map(({ id }) => ({ path: 'game/' + id, element: <Protected allowedRoles={['CLIENT']}><Arcade id={id} /></Protected> })),
       { path: 'game/slots', element: <Protected allowedRoles={['CLIENT']}><Slots /></Protected> },
       { path: 'game/roulette', element: <Protected allowedRoles={['CLIENT']}><Roulette /></Protected> },
       { path: 'game/blackjack', element: <Protected allowedRoles={['CLIENT']}><Blackjack /></Protected> },

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { useAuthStore } from '../store/auth.store';
 import { Sparkles } from 'lucide-react';
 
@@ -48,15 +48,15 @@ export function Register() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input label="Apodo" id="register-username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={64} />
+          <TouchInput label="Apodo" id="register-username" autoComplete="username" autoCapitalize="none" value={username} onValue={setUsername} required minLength={3} maxLength={64} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Nombre" id="register-first-name" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={80} />
-            <Input label="Apellidos" id="register-last-name" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} required maxLength={120} />
+            <TouchInput label="Nombre" id="register-first-name" autoComplete="given-name" value={firstName} onValue={setFirstName} required maxLength={80} />
+            <TouchInput label="Apellidos" id="register-last-name" autoComplete="family-name" value={lastName} onValue={setLastName} required maxLength={120} />
           </div>
-          <Input label="Correo electrónico" id="register-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} />
-          <Input label="Contraseña" id="register-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={12} />
+          <TouchInput label="Correo electrónico" id="register-email" type="email" autoComplete="email" value={email} onValue={setEmail} required maxLength={254} />
+          <TouchInput label="Contraseña" id="register-password" type="password" autoComplete="new-password" value={password} onValue={setPassword} required minLength={12} />
           <p className="text-sm text-gray-400">Mínimo 12 caracteres y máximo 72 bytes.</p>
-          <Input label="Confirmar contraseña" id="register-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={12} />
+          <TouchInput label="Confirmar contraseña" id="register-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onValue={setConfirmPassword} required minLength={12} />
           
           {(validationError || error) && <div role="alert" className="text-sm text-casino-red bg-casino-red/10 p-3 rounded-lg border border-casino-red/20">{validationError || error}</div>}
           

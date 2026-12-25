@@ -7,3 +7,5 @@ export * from './theme/tokens';
 export * from './RevenuePanel';
 export * from './role-label';
 export * from './OrderQueuePanel';
+
+export * from './components/TouchInput';

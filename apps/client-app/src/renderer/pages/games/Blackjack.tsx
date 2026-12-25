@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, Input, colors, spacing } from '@happy-casino/ui';
+import { Button, Card, TouchInput, colors, spacing } from '@happy-casino/ui';
 import { useAuthStore, invalidateBalance, refreshBalance } from '../../store/auth.store';
 import { usePendingCommand } from '../../store/use-pending-command';
 import { pendingId, isQuarantined } from '../../store/pending-command';
@@ -96,7 +96,7 @@ function BlackjackSession() {
       {otherActive && <p>Existe otra ronda activa: {otherActive.roundId}. No es la ronda recuperada.<Button onClick={showActive} disabled={loading || !!pending}>Ver ronda activa actual</Button></p>}
       <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Dealer {round?.status === 'done' ? `(${round.result.dealerScore})` : '(carta oculta)'}</div><div style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.dealer?.map((card,index) => <CardView key={index} card={card} />)}{round?.status === 'playing' && <div aria-label="Carta oculta">🂠</div>}</div></div>
       <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Tú {round ? `(${round.result.playerScore})` : ''}</div><div style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.player?.map((card,index) => <CardView key={index} card={card} />)}</div></div>
-      {!round && <div style={{ display: 'flex', gap: spacing.md, alignItems: 'flex-end' }}><Input label="Apuesta" type="number" min="5" max="1000" step="0.01" value={pending?.kind === 'start' ? String(pending.input.amount) : amount} onChange={event => setAmount(event.target.value)} disabled={loading || !!pending || !ready} style={{ width: 140 }} /><Button onClick={start} disabled={loading || !!pending || !ready}>Repartir</Button></div>}
+      {!round && <div style={{ display: 'flex', gap: spacing.md, alignItems: 'flex-end' }}><TouchInput label="Apuesta" type="number" min="5" max="1000" step="0.01" value={pending?.kind === 'start' ? String(pending.input.amount) : amount} onValue={setAmount} disabled={loading || !!pending || !ready} style={{ width: 140 }} /><Button onClick={start} disabled={loading || !!pending || !ready}>Repartir</Button></div>}
       {round?.status === 'playing' && <div style={{ display: 'flex', gap: spacing.md }}><Button onClick={() => act('hit')} disabled={loading || !!pending || !ready}>Pedir</Button><Button onClick={() => act('stand')} variant="secondary" disabled={loading || !!pending || !ready}>Quedarse</Button></div>}
       {round?.status === 'done' && !otherActive && <Button onClick={() => { setRound(null); setMessage(''); }} disabled={loading || !!pending || !ready}>Nueva partida</Button>}
       {pending && isQuarantined(pending) && <p>Registro inválido en cuarentena ({pendingId(pending)}); solo puede resolverse sin nueva ejecución.</p>}

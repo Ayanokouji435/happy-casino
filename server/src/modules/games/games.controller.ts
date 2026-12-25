@@ -13,6 +13,10 @@ export class GamesController {
   active(@CurrentUser() user: any) { return this.gamesService.activeBlackjack(user.id); }
   @Get('videopoker/active')
   activeVideoPoker(@CurrentUser() user: any) { return this.gamesService.activeVideoPoker(user.id); }
+  @Post('play')
+  play(@CurrentUser() user: any, @Body() body: any) { return this.gamesService.playArcade(user.id, body); }
+  @Get(':id/active')
+  activeArcade(@CurrentUser() user: any, @Param('id') id: string) { return this.gamesService.activeArcade(user.id, id); }
   @Get('rounds/:id')
   round(@CurrentUser() user: any, @Param('id') id: string) { return this.gamesService.getRound(user.id, id); }
   @Post('rounds/:id/actions')

@@ -3,21 +3,21 @@ import { Link } from 'react-router-dom';
 import { Card } from '@happy-casino/ui';
 import { useAuthStore } from '../store/auth.store';
 import { useGameSession } from './games/use-game-session';
-import { gamesApi, type Bet } from '@happy-casino/shared';
+import { arcade, isArcade, gamesApi, type Bet } from '@happy-casino/shared';
 import { History as HistoryIcon } from 'lucide-react';
 import { demoBetKey, formatCredits } from '../store/demo-bet';
 import { readPending } from '../store/pending-command';
 import { videoPokerKey } from '../store/video-poker';
 
 type HistoryBet = Bet & { game?: { name?: string } };
-const demoNames = { dice: 'Dados Alto/Bajo', keno: 'Keno', videopoker: 'Videopóquer · Jotas o mejor' };
-const pendingGames = ['dice', 'keno', 'videopoker'] as const;
+const demoNames:Record<string,string> = { ...Object.fromEntries(arcade.map(g=>[g.id,g.name])), dice: 'Dados Alto/Bajo', keno: 'Keno', videopoker: 'Videopóquer · Jotas o mejor' };
+const pendingGames = ['dice', 'keno', 'videopoker', ...arcade.map(g=>g.id)] as const;
 
 function betOutcome(bet: Bet) {
   switch (bet.status) {
     case 'PENDING': return 'Pendiente';
     case 'CANCELLED': return 'Cancelada';
-    case 'WON': return bet.payout === bet.amount
+    case 'WON': return bet.payout < bet.amount ? `Pago parcial · ${formatCredits(bet.payout)} créditos demo` : bet.payout === bet.amount
       ? `${bet.gameId === 'videopoker' ? 'Premio de 1×' : 'Devuelta'} · ${formatCredits(bet.amount)} créditos demo`
       : `Ganada · ${formatCredits(bet.payout)} créditos demo`;
     case 'LOST': return 'Perdida';
@@ -47,7 +47,7 @@ function HistorySession() {
         setStatus('ready');
       })
       .catch(() => { if (active && current()) setStatus('error'); });
-    void Promise.allSettled(pendingGames.map(gameId => readPending(gameId === 'videopoker'
+    void Promise.allSettled(pendingGames.map(gameId => readPending(isArcade(gameId) ? `casino:${session?.userId}:arcade-${gameId}:pending` : gameId === 'videopoker'
       ? videoPokerKey(session?.userId) : demoBetKey(session?.userId, gameId))))
       .then(results => {
         if (!active || !current()) return;
@@ -88,6 +88,7 @@ function HistorySession() {
                   <p className="font-semibold text-white">{b.gameId === 'videopoker' ? demoNames.videopoker
                     : b.game?.name || (b.gameId === 'dice' || b.gameId === 'keno' ? demoNames[b.gameId] : 'Juego')}</p>
                   <p className="text-xs text-gray-400">{new Date(b.createdAt).toLocaleString()}</p>
+                  {b.status==='PENDING' && isArcade(b.gameId) && <Link className="text-casino-gold-light underline" to={'/game/'+b.gameId}>Continuar partida</Link>}
                 </div>
               </div>
               <div className="text-right">

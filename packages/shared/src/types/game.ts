@@ -1,4 +1,4 @@
-export type GameType = 'SLOTS' | 'ROULETTE' | 'BLACKJACK' | 'DICE' | 'KENO' | 'VIDEOPOKER';
+export type GameType = 'SLOTS' | 'ROULETTE' | 'BLACKJACK' | 'DICE' | 'KENO' | 'VIDEOPOKER' | Uppercase<import('./arcade').ArcadeId>;
 
 export interface Game {
   id: string;

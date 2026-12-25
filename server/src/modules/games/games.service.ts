@@ -7,7 +7,11 @@ import type { CasinoGame, PlayInput, BlackjackAction, VideoPokerAction, DiceResu
 import { VIDEO_POKER_PAYOUTS } from '../../../../packages/shared/src/types/play';
 import { evaluateVideoPokerHand } from './videopoker-hand';
 
+import { arcade, isArcade, ArcadeCommand } from '../../../../packages/shared/src/types/arcade';
+import { startGame, playMove, ArcadeState } from './arcade';
+
 const CATALOG = [
+  ...arcade.map(({id,name})=>({id,name,type:id.toUpperCase(),minBet:1,maxBet:100})),
   { id: 'slots', name: 'Tragaperras', type: 'SLOTS', minBet: 1, maxBet: 100 },
   { id: 'roulette', name: 'Ruleta', type: 'ROULETTE', minBet: 1, maxBet: 500 },
   { id: 'blackjack', name: 'Blackjack', type: 'BLACKJACK', minBet: 5, maxBet: 1000 },
@@ -57,7 +61,7 @@ export class GamesService {
     return game;
   }
   async getGames() {
-    for (const game of CATALOG) await this.prisma.game.upsert({ where: { id: game.id }, update: {}, create: game });
+    await this.prisma.game.createMany({ data: CATALOG, skipDuplicates: true });
     return this.prisma.game.findMany({ where: { id: { in: CATALOG.map(game => game.id) }, isActive: true } });
   }
   async getGame(id: string) {
@@ -68,7 +72,15 @@ export class GamesService {
   private response(round: any, balance: number): RoundResponse {
     const state = round.state as State;
     let result: RoundResponse['result'];
-    if (round.gameId === 'blackjack') {
+    if (isArcade(round.gameId)) {
+      const game = round.state as ArcadeState;
+      const view = {...game.view};
+      if (round.gameId==='crash' && round.status==='playing') {
+        view.elapsed = Math.max(0,Date.now()-game.start);
+        view.stopped = 100+Math.floor(view.elapsed/40)>=Math.min(game.hidden[0],view.target*100);
+      }
+      result = {arcade:view};
+    } else if (round.gameId === 'blackjack') {
       result = {
         player: state.player, dealer: round.status === 'playing' ? state.dealer.slice(0, 1) : state.dealer,
         playerScore: score(state.player),
@@ -86,7 +98,7 @@ export class GamesService {
     return { roundId: round.id, gameId: round.gameId, amount: round.amount, status: round.status, version: round.version, payout: round.payout, balance, result };
   }
   async placeBet(userId: string, input: PlayInput) {
-    if (!CATALOG.some(game => game.id === input?.gameId)) throw new BadRequestException('Juego no admitido');
+    if (isArcade(input?.gameId) || !CATALOG.some(game => game.id === input?.gameId)) throw new BadRequestException('Juego no admitido');
     const selectionField = SELECTION_FIELDS[input.gameId];
     exactBody(input, ['gameId', 'amount', 'requestId', ...(selectionField ? [selectionField] : [])]);
     if (input.gameId === 'roulette' && input.color !== 'red' && input.color !== 'black') throw new BadRequestException('Selección inválida');
@@ -216,6 +228,56 @@ export class GamesService {
     if (!round) throw new NotFoundException('Ronda no disponible');
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     return this.response(round, wallet.balance);
+  }
+  async activeArcade(userId:string,id:string) {
+    if (!isArcade(id)) throw new NotFoundException('Juego desconocido');
+    const round=await this.prisma.gameRound.findFirst({where:{userId,gameId:id,status:'playing'}});
+    return round ? this.getRound(userId,round.id) : null;
+  }
+
+  async playArcade(userId:string, input:ArcadeCommand) {
+    if (!isArcade(input?.gameId)) throw new BadRequestException('Juego desconocido');
+    const {gameId,requestId}=input;
+    const starting='amount' in input;
+    exactBody(input,['gameId','requestId',...(starting?['amount','choice']:['roundId','version','move'])]);
+    if(!starting && (typeof input.move!=='string'||input.move.length>40||typeof input.roundId!=='string'||!input.roundId||
+      !Number.isSafeInteger(input.version)||input.version<0))throw new BadRequestException('Movimiento inválido');
+    const fingerprint=JSON.stringify(['arcade',gameId,...(starting?[cents(input.amount),input.choice]:[input.roundId,input.version,input.move])]);
+    return walletCommand(this.prisma,userId,requestId,fingerprint,async(tx,wallet,balance)=>{
+      let state:ArcadeState;
+      let stake:number;
+      let previous:import('@prisma/client').GameRound | null=null;
+      if(starting) {
+        const game=await this.provision(tx,gameId);
+        stake=cents(input.amount);
+        if(stake<cents(game.minBet)||stake>cents(game.maxBet))throw new BadRequestException('Apuesta fuera de límites');
+        if(await tx.gameRound.findFirst({where:{userId,gameId,status:'playing'}}))throw new ConflictException('Ya tienes una partida activa');
+        if(stake>balance)throw new BadRequestException('Saldo insuficiente');
+        state=startGame(gameId,input.choice,this.random);
+        await ledgerMovement(tx,wallet,balance,-stake,'BET','Apuesta de demostración: '+gameId);
+        balance-=stake;
+      } else {
+        previous=await tx.gameRound.findFirst({where:{id:input.roundId,userId,gameId}});
+        if(!previous)throw new NotFoundException('Ronda no disponible');
+        if(previous.status!=='playing'||previous.version!==input.version)throw new ConflictException('La partida cambió. Actualiza la ronda.');
+        stake=cents(previous.amount);
+        state=playMove(gameId,previous.state as unknown as ArcadeState,input.move,this.random);
+      }
+      const live=state.view.moves.length>0;
+      const payout=live?0:Math.floor(stake*Math.round(state.view.factor*100)/100);
+      if(payout)await ledgerMovement(tx,wallet,balance,payout,'WIN','Pago de demostración: '+gameId);
+      const outcome={payout:credits(payout),status:live?'PENDING':payout?'WON':'LOST'} as const;
+      const data={state:JSON.parse(JSON.stringify(state)),status:live?'playing':'done',settledAt:live?null:new Date(),payout:outcome.payout};
+      if(previous) {
+        if(!live)await tx.bet.update({where:{id:previous.betId},data:outcome});
+        const round=await tx.gameRound.update({where:{id:previous.id},data:{...data,version:{increment:1}}});
+        return this.response(round,credits(balance+payout));
+      }
+      const entry={userId,gameId,amount:credits(stake)};
+      const bet=await tx.bet.create({data:{...entry,...outcome}});
+      const round=await tx.gameRound.create({data:{...entry,...data,betId:bet.id}});
+      return this.response(round,credits(balance+payout));
+    });
   }
   async activeBlackjack(userId: string) {
     const round = await this.prisma.gameRound.findFirst({ where: { userId, gameId: 'blackjack', status: 'playing' } });

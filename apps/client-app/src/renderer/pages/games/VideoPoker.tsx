@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, gamesApi, VIDEO_POKER_PAYOUTS, walletApi } from '@happy-casino/shared';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { invalidateBalance, refreshBalance, useAuthStore } from '../../store/auth.store';
 import { creditCents, formatCredits } from '../../store/demo-bet';
 import { pendingId } from '../../store/pending-command';
@@ -323,10 +323,10 @@ function VideoPokerSession() {
           </section>}
 
           {!active && round?.status !== 'playing' && !pending && <div className="flex flex-wrap items-end gap-3">
-            <Input id="video-poker-stake" label="Apuesta en créditos demo" type="number" inputMode="decimal" step="0.01"
+            <TouchInput id="video-poker-stake" label="Apuesta en créditos demo" type="number" inputMode="decimal" step="0.01"
               min={availability.state === 'active' ? availability.min / 100 : undefined}
               max={availability.state === 'active' ? availability.max / 100 : undefined} value={amount}
-              disabled={blocked || availability.state !== 'active'} onChange={event => setAmount(event.target.value)} />
+              disabled={blocked || availability.state !== 'active'} onValue={setAmount} />
             <Button disabled={blocked || !canDeal} onClick={deal}>Repartir cinco cartas</Button>
             {availability.state === 'active' && !inLimits(availability) &&
               <p className="w-full text-sm text-gray-300">Introduce una apuesta válida en centésimas, dentro del rango.</p>}

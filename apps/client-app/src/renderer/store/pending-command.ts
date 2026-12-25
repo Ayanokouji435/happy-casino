@@ -1,4 +1,4 @@
-import { API_URL } from '@happy-casino/shared';
+import { API_URL, arcade, isArcade } from '@happy-casino/shared';
 import { creditCents, isNumberSet } from './demo-bet';
 import { isVideoPokerCommand } from './video-poker';
 
@@ -19,13 +19,23 @@ export function pendingId(command: any): string { return command?.requestId ?? c
 export const isQuarantined = (command: any): boolean => command?.quarantined === true;
 const validId = (value: any): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(value);
 function validate(key: string, value: any) {
-  const context = /^casino:(.+):(wallet|slots|roulette|blackjack|dice|keno|videopoker|dealer|pitboss|bar):pending$/.exec(key);
+  const context = /^casino:(.+):(wallet|slots|roulette|blackjack|dice|keno|videopoker|arcade-[a-z]+|dealer|pitboss|bar):pending$/.exec(key);
   const exact = (object: any, names: string[]) => object && typeof object === 'object' && !Array.isArray(object) && Object.keys(object).every(name => names.includes(name));
   const amount = (n: any, min: number, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max && Math.abs(Math.round(n * 100) - n * 100) <= Number.EPSILON * Math.max(1, n * 100) * 2;
   const id = (v: any) => typeof v === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(v);
   let valid = !!context && id(pendingId(value));
   const scope = context?.[2];
-  if (scope === 'wallet') valid &&= exact(value, ['action','amount','requestId']) && ['deposit','withdraw'].includes(value.action) && amount(value.amount, .01, 10_000_000_000);
+  if (scope?.startsWith('arcade-')) {
+    const gameId=scope.slice(7);
+    const game=arcade.find(g=>g.id===gameId);
+    valid &&= !!game && isArcade(gameId) && value.gameId===gameId &&
+      ('amount' in value
+      ? exact(value,['gameId','amount','choice','requestId']) && amount(value.amount,1,100) &&
+        Number.isInteger(value.choice) && value.choice>=0 && value.choice<Math.max(1,game.choices.length)
+      : exact(value,['gameId','roundId','version','move','requestId']) && id(value.roundId) &&
+        Number.isSafeInteger(value.version) && value.version>=0 && typeof value.move==='string' && value.move.length<=40);
+  }
+  else if (scope === 'wallet') valid &&= exact(value, ['action','amount','requestId']) && ['deposit','withdraw'].includes(value.action) && amount(value.amount, .01, 10_000_000_000);
   else if (scope === 'bar') {
     const entity = (v: any) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
     valid &&= exact(value, ['tableId','items','requestId']) && entity(value.tableId) && Array.isArray(value.items) && value.items.length >= 1 && value.items.length <= 50;

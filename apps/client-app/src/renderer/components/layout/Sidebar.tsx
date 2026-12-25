@@ -1,11 +1,36 @@
+import { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { roleLabel } from '@happy-casino/ui';
 import { 
-  Gamepad2, Wallet as WalletIcon, History, LogOut, User, GlassWater,
+  Maximize, Minimize, Gamepad2, Wallet as WalletIcon, History, LogOut, User, GlassWater,
   LayoutDashboard, Users, ClipboardList, BarChart3, Shield, LayoutGrid, Diamond
 } from 'lucide-react';
 import clsx from 'clsx';
+
+function FullscreenButton() {
+  const [full, setFull] = useState(!!document.fullscreenElement);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const changed = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+  const Icon = full ? Minimize : Maximize;
+  if (!document.fullscreenEnabled) return null;
+  return <button type="button" aria-pressed={full} title="Pantalla completa"
+    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm text-gray-300 hover:bg-white/5"
+    onClick={async () => {
+      try {
+        setFailed(false);
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { setFailed(true); }
+    }}>
+    <Icon size={18} aria-hidden="true"/>
+    <span className="max-md:sr-only">{failed ? 'Pantalla completa bloqueada' : full ? 'Salir de pantalla completa' : 'Pantalla completa'}</span>
+  </button>;
+}
 
 export function Sidebar() {
   const user = useAuthStore((s) => s.user);
@@ -82,6 +107,7 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-4 border-t border-white/10 px-2.5 py-3">
+        {isClient && <FullscreenButton />}
         <button 
           type="button" onClick={() => { logout(); navigate('/login'); }} title="Cerrar sesión"
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium text-gray-300 transition-colors duration-150 hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-casino-gold"

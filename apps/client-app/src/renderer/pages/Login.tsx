@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { useAuthStore } from '../store/auth.store';
 import { Diamond } from 'lucide-react';
 
@@ -41,8 +41,8 @@ export function Login() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input label="Apodo" id="login-username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
-          <Input label="Contraseña" id="login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <TouchInput label="Apodo" id="login-username" autoComplete="username" autoCapitalize="none" value={username} onValue={setUsername} required />
+          <TouchInput label="Contraseña" id="login-password" type="password" autoComplete="current-password" value={password} onValue={setPassword} required />
           
           {error && <div className="text-sm text-casino-red bg-casino-red/10 p-3 rounded-lg border border-casino-red/20">{error}</div>}
           

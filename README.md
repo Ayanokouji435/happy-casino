@@ -12,7 +12,13 @@ Las capturas muestran la interfaz con datos de demostración.
 
 ### Cliente · Lobby de juegos
 
-![Lobby del Cliente web con seis juegos y saldo de demostración](docs/screenshots/client-lobby-demo.png)
+El lobby reúne 26 juegos de demostración con filtros, búsqueda, favoritos y recientes por jugador en cada navegador. El teclado táctil permite iniciar sesión, buscar y ajustar importes sin teclado físico. El botón de pantalla completa requiere que el navegador lo permita.
+
+Las partidas por turnos se reanudan al abrir el mismo juego. Si se interrumpe una solicitud, revisa el Historial desde el mismo navegador y usuario. «Reintentar» conserva el identificador original. «Resolver sin reenviar» recupera la respuesta o cancela el envío pendiente. En Crash el servidor usa el tiempo transcurrido y el límite seleccionado. Si se cierra la página, hay que volver al juego para liquidar la ronda.
+
+Para comprobar las reglas de los 20 juegos nuevos ejecuta `npm run build:server` y después `node tools/check-arcade.cjs`. La prueba usa rondas deterministas sin cuentas ni base de datos.
+
+![Lobby del Cliente web con 26 juegos y saldo de demostración](docs/screenshots/client-lobby-demo.png)
 
 ### Administración · Panel de contabilidad
 

@@ -3,6 +3,7 @@ export * from './types/wallet';
 export * from './types/game';
 export * from './types/bet';
 export * from './types/play';
+export * from './types/arcade';
 export * from './types/order';
 
 export * from './api/client';

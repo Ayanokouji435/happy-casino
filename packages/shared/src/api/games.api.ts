@@ -1,9 +1,12 @@
+import type { ArcadeCommand, ArcadeId } from '../types/arcade';
 import type { Game } from '../types/game';
 import type { Bet } from '../types/bet';
 import type { PlayInput, BlackjackAction, VideoPokerAction, RoundResponse } from '../types/play';
 import { apiRequest } from './client';
 
 export const gamesApi = {
+  playArcade: (input: ArcadeCommand) => apiRequest<RoundResponse>('/games/play', { method: 'POST', body: JSON.stringify(input) }),
+  activeArcade: (id: ArcadeId) => apiRequest<RoundResponse | null>('/games/'+id+'/active'),
   list: () => apiRequest<Game[]>('/games'),
   getById: (id: string) => apiRequest<Game>(`/games/${encodeURIComponent(id)}`),
   placeBet: (input: PlayInput) => apiRequest<RoundResponse>('/bets', { method: 'POST', body: JSON.stringify(input) }),

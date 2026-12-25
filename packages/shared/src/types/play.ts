@@ -57,6 +57,7 @@ export interface RoundResponse {
   payout: number;
   balance: number;
   result: {
+    arcade?: import('./arcade').ArcadeView;
     reels?: string[];
     number?: number;
     color?: 'red' | 'black' | 'green';

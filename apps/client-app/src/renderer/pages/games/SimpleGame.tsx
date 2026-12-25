@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, Input, colors, spacing } from '@happy-casino/ui';
+import { Button, Card, TouchInput, colors, spacing } from '@happy-casino/ui';
 import { gamesApi, walletApi, type PlayInput, type RoundResponse } from '@happy-casino/shared';
 import { useAuthStore, invalidateBalance, refreshBalance } from '../../store/auth.store';
 import { usePendingCommand } from '../../store/use-pending-command';
@@ -51,7 +51,7 @@ export function SimpleGame({ gameId }: { gameId: 'slots' | 'roulette' }) {
       {pending && isQuarantined(pending) && <p>Registro inválido en cuarentena ({pending.requestId}); solo puede resolverse sin nueva ejecución.</p>}
       {pending && !isQuarantined(pending) && <p>Operación pendiente: {pending.amount} créditos {roulette ? `al ${pending.color === 'black' ? 'NEGRO' : 'ROJO'}` : 'en Slots'}. Recuperar confirma exactamente esta apuesta si todavía no fue recibida. Resolver sin nueva ejecución recupera un resultado ya confirmado o cancela atómicamente la operación; no revierte una apuesta ya ejecutada.</p>}
       <div style={{ display: 'flex', gap: spacing.md, alignItems: 'flex-end', justifyContent: 'center' }}>
-        <Input label="Apuesta" type="number" min="1" max={roulette ? '500' : '100'} step="0.01" value={pending ? isQuarantined(pending) ? '' : String(pending.amount) : amount} onChange={event => setAmount(event.target.value)} disabled={loading || !!pending || !ready} style={{ width: 140 }} />
+        <TouchInput label="Apuesta" type="number" min="1" max={roulette ? '500' : '100'} step="0.01" value={pending ? isQuarantined(pending) ? '' : String(pending.amount) : amount} onValue={setAmount} disabled={loading || !!pending || !ready} style={{ width: 140 }} />
         {roulette && (['red','black'] as const).map(value => <button key={value} disabled={loading || !!pending || !ready} aria-pressed={shownColor === value} onClick={() => setColor(value)} style={{ background: value === 'red' ? '#dc2626' : '#000', color: '#fff', border: shownColor === value ? '3px solid gold' : '1px solid #333', padding: 12 }}>{value === 'red' ? 'ROJO' : 'NEGRO'}</button>)}
         {!isQuarantined(pending) && <Button onClick={() => spin()} disabled={loading || !ready}>{loading ? 'Girando...' : pending ? 'Recuperar apuesta pendiente' : 'Girar'}</Button>}
         {pending && <Button onClick={() => spin(true)} disabled={loading || !ready}>Resolver pendiente sin nueva ejecución</Button>}

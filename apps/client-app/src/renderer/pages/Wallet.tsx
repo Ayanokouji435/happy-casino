@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { useAuthStore } from '../store/auth.store';
 import { useWalletStore } from '../store/wallet.store';
 import { isQuarantined } from '../store/pending-command';
@@ -51,7 +51,7 @@ function WalletSession() {
           {!pendingReady && <p role="status">Comprobando almacenamiento durable; no se enviarán movimientos.<Button onClick={() => loadPending()}>Volver a cargar pendientes</Button></p>}
           {pending && <div role="status"><p>{isQuarantined(pending) ? `Registro inválido en cuarentena (${pending.requestId}); no se permite reenviarlo.` : `Movimiento pendiente: ${pending.action === 'deposit' ? 'Recarga de prueba' : 'Reducción de créditos'} de ${pending.amount} créditos. Recuperar confirma exactamente esta acción e importe si no llegó anteriormente.`} Si expiró la sesión, reautentica la misma cuenta. Resolver recupera lo ya ejecutado o cancela atómicamente lo no ejecutado; no revierte movimientos confirmados.</p>{!isQuarantined(pending) && <Button onClick={() => recoverMovement()} disabled={isLoading || !pendingReady}>Recuperar movimiento pendiente</Button>}<Button onClick={() => recoverMovement(true)} disabled={isLoading || !pendingReady}>Resolver pendiente sin nueva ejecución</Button></div>}
           <div className="bg-black/30 p-4 rounded-xl border border-white/5 flex flex-col md:flex-row gap-4 items-end">
-            <Input label="Monto" type="number" value={pending ? isQuarantined(pending) ? '' : String(pending.amount) : amount} disabled={isLoading || !!pending || !pendingReady} onChange={(e) => setAmount(e.target.value)} className="w-full md:w-40" />
+            <TouchInput label="Monto" type="number" value={pending ? isQuarantined(pending) ? '' : String(pending.amount) : amount} disabled={isLoading || !!pending || !pendingReady} onValue={setAmount} className="w-full md:w-40" />
             <div className="flex gap-2 w-full md:w-auto">
               <Button onClick={() => handle('deposit')} disabled={isLoading || !!pending || !pendingReady} className="flex-1 whitespace-nowrap">
                 <ArrowDownRight size={18} className="mr-1" /> Recargar prueba
