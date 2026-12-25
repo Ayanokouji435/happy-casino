@@ -1,4 +1,4 @@
-import { createBrowserRouter, createHashRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/auth.store';
 import { AppLayout } from './components/layout/AppLayout';
 import { Login } from './pages/Login';
@@ -50,10 +50,7 @@ function Protected({ children, allowedRoles }: { children: React.ReactNode, allo
   return <>{children}</>;
 }
 
-// file:// reload must always reopen the real index.html, not a synthetic disk path.
-// Keep the existing clean-path router for the HTTP(S) development entry point.
-const createRouter = globalThis.location?.protocol === 'file:' ? createHashRouter : createBrowserRouter;
-export const router = createRouter([
+export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   { path: '/register', element: <Register /> },
   {

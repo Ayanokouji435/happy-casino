@@ -41,3 +41,10 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 CMD ["node", "server/container/health.cjs"]
 ENTRYPOINT ["node", "server/container/start.cjs"]
+
+FROM runtime AS lan
+COPY --chown=node:node build/web/ ./web/
+ENV HAPPY_CASINO_WEB_ROOT=/app/web
+
+# Preserve API-only builds without generated browser assets.
+FROM runtime AS default-runtime

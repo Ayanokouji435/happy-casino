@@ -11,5 +11,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/main", "src/preload", "vite.config.mts"]
+  "include": ["vite.config.mts"]
 }

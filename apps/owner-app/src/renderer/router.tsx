@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { createBrowserRouter, createHashRouter, Navigate } from 'react-router-dom';
 import { MonitorPlay } from 'lucide-react';
 import type { UserRole } from '@happy-casino/shared';
@@ -45,17 +46,18 @@ function TerminalGuidance() {
         <MonitorPlay size={27} strokeWidth={1.8} aria-hidden="true" />
       </div>
       <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-casino-gold">Operación de sala</p>
-      <h1 className="font-display text-3xl font-bold leading-tight text-white sm:text-4xl">Tu espacio de trabajo está en Happy Casino Client</h1>
-      <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-300">Abre Happy Casino Client e inicia sesión con tu cuenta de personal para supervisar u operar las mesas. Este panel muestra las herramientas administrativas disponibles para otros perfiles.</p>
+      <h1 className="font-display text-3xl font-bold leading-tight text-white sm:text-4xl">Accede al Cliente web</h1>
+      <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-300">Abre la dirección del servidor en el navegador e inicia sesión con tu cuenta de personal para supervisar u operar las mesas. Este panel muestra las herramientas administrativas disponibles para otros perfiles.</p>
       <div className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-5 text-sm leading-relaxed text-gray-300">
-        Si no tienes acceso a Happy Casino Client, solicita ayuda a un administrador o gerente.
+        Si no conoces la dirección del servidor, solicita ayuda a un administrador o gerente.
       </div>
     </div>
   );
 }
 
 // Hash navigation preserves the document path across packaged file:// reloads.
-const createRouter = globalThis.location?.protocol === 'file:' ? createHashRouter : createBrowserRouter;
+const packaged = globalThis.location?.protocol === 'file:';
+const createRouter = packaged ? createHashRouter : createBrowserRouter;
 export const router = createRouter([
   { path: '/login', element: <Login /> },
   {
@@ -72,4 +74,4 @@ export const router = createRouter([
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
-]);
+], { basename: packaged ? '/' : import.meta.env.BASE_URL });

@@ -37,12 +37,13 @@ function Assert-InstallFile([string]$Path) {
     }
 }
 
-function Write-InstallFile([string]$Path, [string]$Value) {
+function Write-InstallFile([string]$Path, $Value) {
     Assert-InstallFile $Path
     $temporary = Join-Path (Split-Path -Parent $Path) ([Guid]::NewGuid().ToString('N') + '.tmp')
     $previous = $temporary + '.old'
     try {
-        [IO.File]::WriteAllText($temporary, $Value, [Text.UTF8Encoding]::new($false))
+        if ($Value -is [byte[]]) { [IO.File]::WriteAllBytes($temporary, $Value) }
+        else { [IO.File]::WriteAllText($temporary, $Value, [Text.UTF8Encoding]::new($false)) }
         if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($temporary, $Path, $previous) }
         else { [IO.File]::Move($temporary, $Path) }
     } finally {
@@ -317,8 +318,14 @@ function Install-Server {
     $file = Join-Path $public 'Conexion-HappyCasino.json'
     $url = "https://$($ip):8443/api"
     Write-InstallFile $file (@{ apiBaseUrl = $url; certificateSha256 = $pin } | ConvertTo-Json -Compress)
-    Write-Host "Servidor activo en $url"
-    Write-Host "Copia este archivo a cada terminal y selecciónalo al abrir Happy Casino: $file"
+    $certificate = Join-Path $public 'HappyCasino.cer'
+    $publicCert = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $tls 'server.pem'))
+    try { Write-InstallFile $certificate $publicCert.RawData }
+    finally { $publicCert.Dispose() }
+    Write-Host "Cliente: https://$($ip):8443/"
+    Write-Host "Administración: https://$($ip):8443/owner/"
+    Write-Host "Certificado público para los navegadores: $certificate"
+    Write-Host "Huella SHA-256: $pin"
 }
 
 $mutex = [Threading.Mutex]::new($false, 'Global\HappyCasinoLanSetup')

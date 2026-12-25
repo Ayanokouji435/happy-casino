@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "dist": "npm run build && electron-builder --publish never"
+    "dist": "npm --prefix ../.. run build:web && npm run build && electron-builder --publish never"
   },
   "dependencies": {
     "@happy-casino/shared": "*",

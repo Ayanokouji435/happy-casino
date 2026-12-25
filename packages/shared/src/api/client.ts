@@ -2,9 +2,19 @@ import { validateApiBaseUrl, type ApiTransportConfig } from './phase3-transport'
 
 const UNCONFIGURED_API_URL = 'https://unconfigured.invalid/api';
 
+declare const __HAPPY_CASINO_WEB__: boolean | 'dev';
+
 type RendererTransportBridge = { getConfig: () => unknown };
 
 function readRendererTransportConfig(): ApiTransportConfig | undefined {
+  // Only the web build can derive its API from the page. Only Vite dev allows HTTP on loopback.
+  if (typeof __HAPPY_CASINO_WEB__ !== 'undefined' && __HAPPY_CASINO_WEB__) {
+    const allowInsecureLoopback = __HAPPY_CASINO_WEB__ === 'dev';
+    return Object.freeze({
+      apiBaseUrl: validateApiBaseUrl(location.origin + '/api', allowInsecureLoopback),
+      allowInsecureLoopback,
+    });
+  }
   const bridge = (globalThis as typeof globalThis & {
     __HAPPY_CASINO_TRANSPORT__?: RendererTransportBridge;
   }).__HAPPY_CASINO_TRANSPORT__;

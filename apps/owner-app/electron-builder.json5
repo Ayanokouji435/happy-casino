@@ -20,6 +20,7 @@
       to: 'server-setup/context',
       filter: [
         '.dockerignore',
+        'build/web/**/*',
         'docker-compose.yml',
         'docker/docker-compose.lan.yml',
         'package.json',

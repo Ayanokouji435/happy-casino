@@ -1,6 +1,8 @@
 # Start together with the root compose file using the Windows server installer.
 services:
   api:
+    build:
+      target: lan
     environment:
       HAPPY_CASINO_TLS_PFX: /run/happy-casino/tls/server.pfx
       HAPPY_CASINO_TLS_CERT: /run/happy-casino/tls/server.pem

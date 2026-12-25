@@ -5,7 +5,9 @@ import electron from 'vite-plugin-electron/simple';
 import path from 'node:path';
 import { staticRendererContentPolicy } from '../../packages/shared/src/electron/content-security';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'web' ? '/owner/' : undefined,
+  define: { __HAPPY_CASINO_WEB__: mode === 'web' },
   plugins: [
     { name: 'happy-casino-content-policy', transformIndexHtml: { order: 'pre', handler(html, context) {
       if (!html.includes('__HAPPY_CASINO_CONTENT_POLICY__')) throw new Error('Renderer content policy placeholder is missing');
@@ -13,7 +15,7 @@ export default defineConfig({
     } } },
     react(),
     tailwindcss(),
-    electron({
+    mode !== 'web' && electron({
       main: {
         entry: 'src/main/index.ts',
         vite: {
@@ -49,7 +51,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist',
+    outDir: mode === 'web' ? '../../build/web/owner' : 'dist',
     emptyOutDir: true,
   },
-});
+}));
