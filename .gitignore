@@ -10,10 +10,6 @@ out/
 release/
 *.tsbuildinfo
 
-# Electron
-apps/*/dist-electron/
-apps/*/release/
-
 # Prisma
 server/prisma/*.db
 server/prisma/*.db-journal

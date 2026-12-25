@@ -1,15 +1,37 @@
-// Use the same allowlist and NSIS compiler as the optional Owner installer.
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { getMakeNsisPath } = require('app-builder-lib/out/toolsets/windows');
-const JSON5 = require('json5');
 
-async function build() {
-  const config = JSON5.parse(fs.readFileSync('apps/owner-app/electron-builder.json5', 'utf8'));
-  const { filter } = config.extraResources.find(entry => entry.to === 'server-setup/context');
+// Only ship the two web builds and the files required by the server Dockerfile.
+const inputs = [
+  '.dockerignore',
+  'build/web/**/*',
+  'docker-compose.yml',
+  'docker/docker-compose.lan.yml',
+  'package.json',
+  'package-lock.json',
+  'apps/client-app/package.json',
+  'apps/owner-app/package.json',
+  'packages/shared/package.json',
+  'packages/shared/src/**/*',
+  'packages/ui/package.json',
+  'tools/node-gyp-tar/package.json',
+  'tools/node-gyp-tar/index.cjs',
+  'server/Dockerfile',
+  'server/package.json',
+  'server/nest-cli.json',
+  'server/tsconfig.json',
+  'server/tsconfig.container.json',
+  'server/src/**/*',
+  'server/scripts/**/*.cjs',
+  'server/container/**/*.cjs',
+  'server/prisma/schema.prisma',
+  'server/prisma/phase2-constraints.sql',
+];
+
+function build() {
   const commands = [];
-  for (const pattern of filter) {
+  for (const pattern of inputs) {
     const files = fs.globSync(pattern).filter(file => fs.statSync(file).isFile());
     if (!files.length) throw new Error('Missing installer input: ' + pattern);
     for (const file of files) {
@@ -17,10 +39,9 @@ async function build() {
         'File "' + path.resolve(file).replaceAll('$', '$$') + '"');
     }
   }
-  const compiler = await getMakeNsisPath('0.0.0');
+  const compiler = process.env.MAKENSIS || 'makensis.exe';
   fs.mkdirSync('release', { recursive: true });
-  execFileSync(compiler.path, ['/V2', '/INPUTCHARSET', 'UTF8', '-'], {
-    env: { ...process.env, ...compiler.env },
+  execFileSync(compiler, ['/V2', '/INPUTCHARSET', 'UTF8', '-'], {
     stdio: ['pipe', 'inherit', 'inherit'],
     input: `
       Unicode true
@@ -44,4 +65,4 @@ async function build() {
   });
 }
 
-build().catch(error => { console.error(error); process.exitCode = 1; });
+build();

@@ -1,10 +1,9 @@
 # Happy Casino
 
-Sistema web y de escritorio para operar juegos con créditos de demostración, pedidos y administración en una red local.
+Sistema web para operar juegos con créditos de demostración, pedidos y administración en una red local.
 
 - **Cliente web** es la interfaz en el navegador para jugadores y personal.
-- **Happy Casino Admin** reúne la gestión de usuarios, pedidos y reportes.
-- **Happy Casino Kiosk** es la terminal táctil en PyQt6. [Configuración y empaquetado](apps/machine-app/README.md).
+- **Administración web** reúne la gestión de usuarios, pedidos y reportes.
 - **API** usa NestJS, Prisma y PostgreSQL. [Operación con Docker](server/CONTAINERS.md).
 
 ## Capturas
@@ -18,10 +17,6 @@ Las capturas muestran la interfaz con datos de demostración.
 ### Administración · Panel de contabilidad
 
 ![Panel de Happy Casino Admin con cifras y gráfica de demostración](docs/screenshots/administracion-contabilidad-demo.png)
-
-### Kiosco · Acceso a la terminal
-
-![Pantalla de inicio de sesión del kiosco Happy Casino en una sala de demostración](docs/screenshots/kiosco-acceso-demo.png)
 
 ## Desarrollo local en Windows
 
@@ -52,14 +47,15 @@ En otra terminal inicia el Cliente web y abre en el navegador la dirección que 
 npm run dev:client
 ```
 
-Para abrir la aplicación opcional de Administración en Electron usa otra terminal.
+Para abrir Administración web, ejecuta el siguiente comando en otra terminal y abre la dirección de Vite con la ruta `/owner/`.
 
 ```powershell
-$env:HAPPY_CASINO_DEV_HTTP = '1'
 npm run dev:owner
 ```
 
 ## Compilación y empaquetado para Windows
+
+Para generar el instalador del servidor necesitas NSIS 3 en la PC de compilación. Agrega `makensis.exe` al PATH o indica la ruta completa del ejecutable en `$env:MAKENSIS`. Las terminales solo requieren un navegador.
 
 ```powershell
 npm ci
@@ -68,14 +64,14 @@ npm run build:all
 npm run dist:server
 ```
 
-El instalador independiente queda en `release/HappyCasino-Server-Setup-0.1.0.exe`. Incluye las dos interfaces web. Para compilar solo esas interfaces usa `npm run build:web`. La aplicación de escritorio opcional de Administración se genera con `npm run dist:owner`.
+El instalador independiente queda en `release/HappyCasino-Server-Setup-0.1.0.exe`. Incluye las dos interfaces web. Para compilar solo esas interfaces usa `npm run build:web`.
 
 ## Instalación en una red local
 
 1. Ejecuta **HappyCasino-Server-Setup** únicamente en la PC Windows x64 del servidor. Si falta Docker Desktop, el instalador lo descarga con WinGet. Completa la configuración de Docker y WSL 2. Si Windows pide reiniciar, vuelve a ejecutar el instalador al regresar.
 2. Selecciona la IPv4 privada del servidor y reserva esa dirección en el router. El instalador prepara PostgreSQL y solicita los datos de la cuenta maestra **root** en una instalación nueva. Al actualizar, reutiliza el volumen y la cuenta existentes.
 3. El instalador muestra las direcciones y la huella SHA-256 del certificado. Para que los navegadores reconozcan el certificado autofirmado, distribuye únicamente el certificado público `C:\ProgramData\Happy Casino\HappyCasino.cer` por una vía de confianza. Verifica su huella SHA-256 contra la mostrada en el servidor antes de confiar en él. En Windows puedes comprobarla con `Get-FileHash .\HappyCasino.cer -Algorithm SHA256` en PowerShell. Configura la confianza mediante la política de la red o una vez por equipo en el almacén de confianza del navegador. Nunca compartas la carpeta `Servidor` ni omitas las advertencias HTTPS.
-4. Abre las direcciones en Edge o Chrome, sustituyendo la IP del ejemplo por la elegida. Las terminales web no necesitan Electron ni el archivo de conexión.
+4. Abre las direcciones en Edge o Chrome, sustituyendo la IP del ejemplo por la elegida.
 
 | Uso | Ejemplo |
 | --- | --- |
@@ -84,4 +80,4 @@ El instalador independiente queda en `release/HappyCasino-Server-Setup-0.1.0.exe
 
 En Administración, entra como **root** para crear usuarios. Cierra la sesión al terminar en equipos compartidos. Las rutas `/admin/...` corresponden al personal de Cliente. El servidor reserva `/api` para las solicitudes de datos.
 
-Mantén Docker Desktop en ejecución. La regla de firewall permite HTTPS por el puerto 8443 solo desde la subred local en perfiles Privado y Dominio. PostgreSQL permanece dentro de Docker. Para actualizar las interfaces vuelve a ejecutar el instalador en el servidor y recarga los navegadores. El instalador conserva `Conexion-HappyCasino.json` para la aplicación opcional de Administración.
+Mantén Docker Desktop en ejecución. La regla de firewall permite HTTPS por el puerto 8443 solo desde la subred local en perfiles Privado y Dominio. PostgreSQL permanece dentro de Docker. Para actualizar las interfaces vuelve a ejecutar el instalador en el servidor y recarga los navegadores.

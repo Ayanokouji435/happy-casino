@@ -13,7 +13,6 @@
 apps/machine-app
 **/release
 **/dist
-**/dist-electron
 **/venv
 **/__pycache__
 server/test

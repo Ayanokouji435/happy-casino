@@ -9,7 +9,8 @@
     "allowSyntheticDefaultImports": true,
     "lib": ["ES2022"],
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src/main", "src/preload", "vite.config.mts"]
+  "include": ["vite.config.mts"]
 }

@@ -315,9 +315,6 @@ function Install-Server {
         New-NetFirewallRule @firewall | Out-Null
     }
 
-    $file = Join-Path $public 'Conexion-HappyCasino.json'
-    $url = "https://$($ip):8443/api"
-    Write-InstallFile $file (@{ apiBaseUrl = $url; certificateSha256 = $pin } | ConvertTo-Json -Compress)
     $certificate = Join-Path $public 'HappyCasino.cer'
     $publicCert = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $tls 'server.pem'))
     try { Write-InstallFile $certificate $publicCert.RawData }

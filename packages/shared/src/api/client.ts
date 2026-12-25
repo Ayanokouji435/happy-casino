@@ -1,51 +1,16 @@
-import { validateApiBaseUrl, type ApiTransportConfig } from './phase3-transport';
+declare const __HAPPY_CASINO_DEV__: boolean;
 
-const UNCONFIGURED_API_URL = 'https://unconfigured.invalid/api';
-
-declare const __HAPPY_CASINO_WEB__: boolean | 'dev';
-
-type RendererTransportBridge = { getConfig: () => unknown };
-
-function readRendererTransportConfig(): ApiTransportConfig | undefined {
-  // Only the web build can derive its API from the page. Only Vite dev allows HTTP on loopback.
-  if (typeof __HAPPY_CASINO_WEB__ !== 'undefined' && __HAPPY_CASINO_WEB__) {
-    const allowInsecureLoopback = __HAPPY_CASINO_WEB__ === 'dev';
-    return Object.freeze({
-      apiBaseUrl: validateApiBaseUrl(location.origin + '/api', allowInsecureLoopback),
-      allowInsecureLoopback,
-    });
-  }
-  const bridge = (globalThis as typeof globalThis & {
-    __HAPPY_CASINO_TRANSPORT__?: RendererTransportBridge;
-  }).__HAPPY_CASINO_TRANSPORT__;
-  if (bridge === undefined) return undefined;
-  if (!bridge || typeof bridge.getConfig !== 'function') {
-    throw new Error('Trusted Electron API transport configuration is invalid');
-  }
-
-  const value = bridge.getConfig();
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Trusted Electron API transport configuration is invalid');
-  }
-  const config = value as Record<string, unknown>;
-  const keys = Object.keys(config).sort();
-  if (
-    keys.length !== 2 || keys[0] !== 'allowInsecureLoopback' || keys[1] !== 'apiBaseUrl' ||
-    typeof config.allowInsecureLoopback !== 'boolean'
-  ) {
-    throw new Error('Trusted Electron API transport configuration is invalid');
-  }
-
-  return Object.freeze({
-    apiBaseUrl: validateApiBaseUrl(config.apiBaseUrl, config.allowInsecureLoopback),
-    allowInsecureLoopback: config.allowInsecureLoopback,
-  });
+// The server also imports shared modules. Only browser builds may issue requests.
+function browserApiUrl(): string | undefined {
+  if (typeof __HAPPY_CASINO_DEV__ === 'undefined' || typeof location === 'undefined') return;
+  const localDev = __HAPPY_CASINO_DEV__ && location.protocol === 'http:' &&
+    ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  if (location.protocol !== 'https:' && !localDev) throw new Error('El acceso web requiere HTTPS');
+  return location.origin + '/api';
 }
 
-// Electron preload installs the immutable main-process decision before renderer code runs.
-// The sentinel keeps shared modules importable in server tests; requests still fail closed.
-const transportConfig = readRendererTransportConfig();
-export const API_URL = transportConfig?.apiBaseUrl ?? UNCONFIGURED_API_URL;
+const browserApi = browserApiUrl();
+export const API_URL = browserApi ?? 'https://unconfigured.invalid/api';
 
 let authToken: string | null = null;
 
@@ -69,13 +34,6 @@ export class ApiError extends Error {
   }
 }
 
-function configuredTransport(): ApiTransportConfig {
-  if (!transportConfig) {
-    throw new Error('No trusted Electron API transport is configured; refusing to send a request');
-  }
-  return transportConfig;
-}
-
 function resolveApiRequestUrl(path: string): string {
   if (
     typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') ||
@@ -84,7 +42,8 @@ function resolveApiRequestUrl(path: string): string {
     throw new Error('API route must be a relative path within the configured origin');
   }
 
-  const base = new URL(configuredTransport().apiBaseUrl);
+  if (!browserApi) throw new Error('La API requiere una página web de Happy Casino');
+  const base = new URL(browserApi);
   let target: URL;
   try {
     target = new URL(`${base.origin}${base.pathname}${path}`);
@@ -104,7 +63,7 @@ function resolveApiRequestUrl(path: string): string {
 /** All renderer fetches, including binary downloads, share these enforced network rules. */
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const url = resolveApiRequestUrl(path);
-  const origin = new URL(configuredTransport().apiBaseUrl).origin;
+  const origin = new URL(url).origin;
   const response = await fetch(url, {
     ...options,
     redirect: 'error',

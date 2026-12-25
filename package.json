@@ -2,7 +2,7 @@
   "name": "happy-casino",
   "version": "0.1.0",
   "private": true,
-  "description": "Happy Casino - Monorepo (Web Client, Owner App, Server)",
+  "description": "Happy Casino - Cliente web, Administración web y servidor",
   "workspaces": [
     "apps/*",
     "packages/*",
@@ -15,11 +15,10 @@
     "build:client": "npm run build --workspace=@happy-casino/client-app",
     "build:owner": "npm run build --workspace=@happy-casino/owner-app",
     "build:server": "npm run build --workspace=@happy-casino/server",
-    "build:web": "npm run build:client && npm run build --workspace=@happy-casino/owner-app -- --mode web",
+    "build:web": "npm run build:client && npm run build:owner",
     "dist:server": "npm run build:web && node tools/windows-server/package.cjs",
     "build:all": "npm run build:client && npm run build:owner && npm run build:server",
-    "dist:owner": "npm run dist --workspace=@happy-casino/owner-app",
-    "dist:all": "npm run dist:server && npm run dist:owner",
+    "dist:all": "npm run dist:server",
     "db:up": "node server/scripts/dev-db.cjs up -d",
     "db:down": "node server/scripts/dev-db.cjs down",
     "db:migrate": "npm run prisma:migrate --workspace=@happy-casino/server --",
@@ -50,23 +49,15 @@
     "node-gyp": {
       "tar": "file:tools/node-gyp-tar"
     },
-    "app-builder-lib": {
-      "tar": "8.0.5",
-      "minimatch@10": "11.0.10"
-    },
     "@nestjs/cli": {
       "glob": "14.0.7"
     },
     "glob@14.0.7": {
       "minimatch": "11.0.10"
-    },
-    "@electron/universal": {
-      "minimatch@9": "11.0.10"
     }
   },
   "allowScripts": {
     "esbuild@0.25.12": true,
-    "electron@45.1.0": true,
     "@prisma/client@5.22.0": true,
     "bcrypt@6.0.0": true,
     "prisma@5.22.0": true,

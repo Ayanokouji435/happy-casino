@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { createBrowserRouter, createHashRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { MonitorPlay } from 'lucide-react';
 import type { UserRole } from '@happy-casino/shared';
 import { useAuthStore } from './store/auth.store';
@@ -55,10 +55,7 @@ function TerminalGuidance() {
   );
 }
 
-// Hash navigation preserves the document path across packaged file:// reloads.
-const packaged = globalThis.location?.protocol === 'file:';
-const createRouter = packaged ? createHashRouter : createBrowserRouter;
-export const router = createRouter([
+export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   {
     path: '/',
@@ -74,4 +71,4 @@ export const router = createRouter([
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
-], { basename: packaged ? '/' : import.meta.env.BASE_URL });
+], { basename: import.meta.env.BASE_URL });
