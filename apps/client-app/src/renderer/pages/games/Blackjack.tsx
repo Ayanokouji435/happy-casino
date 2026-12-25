@@ -1,3 +1,5 @@
+import { ClassicHeading } from './GameArt';
+import { useLimits } from './use-limits';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, TouchInput, colors, spacing } from '@happy-casino/ui';
 import { useAuthStore, invalidateBalance, refreshBalance } from '../../store/auth.store';
@@ -7,7 +9,7 @@ import { useGameSession } from './use-game-session';
 import { gamesApi, walletApi, type PlayingCard, type PlayInput, type BlackjackAction, type RoundResponse } from '@happy-casino/shared';
 
 type Pending = { kind: 'start'; input: PlayInput } | { kind: 'action'; roundId: string; input: BlackjackAction };
-const CardView = ({ card }: { card: PlayingCard }) => <div style={{ width: 70, height: 100, borderRadius: 8, background: '#fff', color: card.suit === '♥' || card.suit === '♦' ? '#dc2626' : '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700 }}><div>{card.rank}</div><div>{card.suit}</div></div>;
+const CardView = ({ card }: { card: PlayingCard }) => <div className="blackjack-card" style={{ width: 70, height: 100, borderRadius: 8, background: '#fff', color: card.suit === '♥' || card.suit === '♦' ? '#dc2626' : '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700 }}><div>{card.rank}</div><div>{card.suit}</div></div>;
 export function Blackjack() {
   const identity = useAuthStore(state => `${state.sessionGeneration}:${state.user?.id ?? ''}`);
   return <BlackjackSession key={identity} />;
@@ -15,6 +17,7 @@ export function Blackjack() {
 function BlackjackSession() {
   const { session, current } = useGameSession();
   const { pending, ready, storageError, load, prepare, finish } = usePendingCommand<Pending>(`casino:${session?.userId}:blackjack:pending`, current);
+  const limits = useLimits('blackjack');
   const [amount, setAmount] = useState('10');
   const [round, setRound] = useState<RoundResponse | null>(null);
   const [otherActive, setOtherActive] = useState<RoundResponse | null>(null);
@@ -76,7 +79,7 @@ function BlackjackSession() {
   const start = async () => {
     if (pending) return;
     const bet = Number(amount), user = useAuthStore.getState().user;
-    if (!user || !Number.isFinite(bet) || bet < 5 || bet > user.balance) { setMessage('Apuesta mínima 5 y saldo suficiente'); return; }
+    if (!user || !Number.isFinite(bet) || !limits.valid(bet) || bet > user.balance) { setMessage('Comprueba el saldo y los límites'); return; }
     return run({ kind: 'start', input: { gameId: 'blackjack', amount: bet, requestId: crypto.randomUUID() } });
   };
   const act = async (action: 'hit'|'stand') => { if (round && !pending) return run({ kind: 'action', roundId: round.roundId, input: { action, version: round.version, requestId: crypto.randomUUID() } }); };
@@ -87,16 +90,16 @@ function BlackjackSession() {
     finally { if (current() && sequence === viewRead.current) { busy.current = false; setLoading(false); } }
   };
   return <div>
-    <h1 style={{ color: colors.text, marginTop: 0 }}>🃏 Blackjack</h1>
-    <p>Créditos de demostración · apuesta de 5 a 1000 · victoria 2×, empate devuelve apuesta · dealer se planta en 17.</p>
-    <Card style={{ marginTop: spacing.lg }}>
+    <ClassicHeading id={'blackjack'} title={'Blackjack'} />
+    <p>Créditos de demostración · {limits.label} · victoria 2×, empate devuelve apuesta · dealer se planta en 17.</p>
+    <Card className="classic-panel blackjack-felt" style={{ marginTop: spacing.lg }}>
       {!ready && <p role="status">Comprobando almacenamiento durable antes de habilitar apuestas.</p>}
       {storageError && <div role="alert">{storageError}<Button onClick={() => load()}>Volver a cargar pendientes</Button></div>}
       {round && <p>Ronda consultada: {round.roundId} · versión {round.version} · {round.status}</p>}
       {otherActive && <p>Existe otra ronda activa: {otherActive.roundId}. No es la ronda recuperada.<Button onClick={showActive} disabled={loading || !!pending}>Ver ronda activa actual</Button></p>}
-      <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Dealer {round?.status === 'done' ? `(${round.result.dealerScore})` : '(carta oculta)'}</div><div style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.dealer?.map((card,index) => <CardView key={index} card={card} />)}{round?.status === 'playing' && <div aria-label="Carta oculta">🂠</div>}</div></div>
-      <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Tú {round ? `(${round.result.playerScore})` : ''}</div><div style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.player?.map((card,index) => <CardView key={index} card={card} />)}</div></div>
-      {!round && <div style={{ display: 'flex', gap: spacing.md, alignItems: 'flex-end' }}><TouchInput label="Apuesta" type="number" min="5" max="1000" step="0.01" value={pending?.kind === 'start' ? String(pending.input.amount) : amount} onValue={setAmount} disabled={loading || !!pending || !ready} style={{ width: 140 }} /><Button onClick={start} disabled={loading || !!pending || !ready}>Repartir</Button></div>}
+      <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Banca {round?.status === 'done' ? `(${round.result.dealerScore})` : '(carta oculta)'}</div><div className="blackjack-hand" style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.dealer?.map((card,index) => <CardView key={index} card={card} />)}{round?.status === 'playing' && <div aria-label="Carta oculta">🂠</div>}</div></div>
+      <div style={{ marginBottom: spacing.lg }}><div style={{ color: colors.textMuted }}>Tú {round ? `(${round.result.playerScore})` : ''}</div><div className="blackjack-hand" style={{ display: 'flex', gap: spacing.sm, marginTop: spacing.sm, minHeight: 100 }}>{round?.result.player?.map((card,index) => <CardView key={index} card={card} />)}</div></div>
+      {!round && <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md, alignItems: 'flex-end' }}><TouchInput label="Apuesta" type="number" min={limits.min} max={limits.max} step="0.01" value={pending?.kind === 'start' ? String(pending.input.amount) : amount} onValue={setAmount} disabled={loading || !!pending || !ready} style={{ width: 140 }} /><Button onClick={start} disabled={loading || !!pending || !ready}>Repartir</Button></div>}
       {round?.status === 'playing' && <div style={{ display: 'flex', gap: spacing.md }}><Button onClick={() => act('hit')} disabled={loading || !!pending || !ready}>Pedir</Button><Button onClick={() => act('stand')} variant="secondary" disabled={loading || !!pending || !ready}>Quedarse</Button></div>}
       {round?.status === 'done' && !otherActive && <Button onClick={() => { setRound(null); setMessage(''); }} disabled={loading || !!pending || !ready}>Nueva partida</Button>}
       {pending && isQuarantined(pending) && <p>Registro inválido en cuarentena ({pendingId(pending)}); solo puede resolverse sin nueva ejecución.</p>}

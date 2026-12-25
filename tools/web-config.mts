@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import metadata from '../package.json';
 
 function policy(development: boolean): string {
   return [
@@ -29,7 +30,8 @@ export function webConfig(app: 'client' | 'owner') {
           handler(html, context) {
             const placeholder = '__HAPPY_CASINO_CONTENT_POLICY__';
             if (!html.includes(placeholder)) throw new Error('Missing content policy placeholder');
-            return html.replace(placeholder, policy(!!context.server));
+            return html.replace(placeholder, policy(!!context.server))
+              .replace('</head>', `<meta name="hc-version" content="${metadata.version}" /></head>`);
           },
         },
       },

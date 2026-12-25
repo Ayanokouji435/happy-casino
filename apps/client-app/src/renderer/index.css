@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../../../packages/ui/src/touch.css";
 @source "../../../../packages/ui/src";
 
 /* 1. DEFINICIÓN DE TOKENS (Colores, fuentes y sombras) */
@@ -55,13 +56,6 @@
   animation: pulse-glow 2s infinite;
 }
 
-.touch-pad{position:fixed;inset:0;margin:auto;padding:20px;width:min(840px,96vw);max-height:96dvh;overflow:auto;color:white;background:#161a27;border-radius:22px;box-shadow:0 20px 65px #0009;font-family:'Segoe UI',sans-serif}
-.touch-pad[data-number=true]{width:min(390px,96vw)}
-.touch-pad::backdrop{background:#030611ce}
-.touch-pad button{min-height:52px;touch-action:manipulation}
-.key-row{display:flex;gap:6px;margin-top:6px}
-.key-row button{flex:1;min-width:0;font-weight:600;font-size:21px;border-radius:9px;background:#2b3142;box-shadow:inset 0 -2px #fff1}
-.key-row button:active,.key-row button[aria-pressed=true]{background:#edce80;color:#110f0a}
 @media(pointer:coarse){
   :is(button,a,input,summary){touch-action:manipulation}
   :is(button,a){user-select:none}
@@ -73,4 +67,3 @@
   .arcade-room .controls{gap:10px}
   .arcade-room .controls input{padding-block:9px}
 }
-@media(max-width:650px){.touch-pad{padding:10px}.key-row{gap:3px}.key-row button{font-size:15px}}

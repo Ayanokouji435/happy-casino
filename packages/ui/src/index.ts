@@ -9,3 +9,5 @@ export * from './role-label';
 export * from './OrderQueuePanel';
 
 export * from './components/TouchInput';
+
+export * from './SessionMonitor';

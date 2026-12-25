@@ -1,3 +1,5 @@
+import { createJSONStorage } from 'zustand/middleware';
+import { kioskMode } from '../kioskMode';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { RegisterInput, User, Wallet } from '@happy-casino/shared';
@@ -30,6 +32,7 @@ export const useAuthStore = create<AuthState>()(
       try {
         const { accessToken, user } = await request();
         if (get().sessionGeneration !== generation) return;
+        if (kioskMode && user.role !== 'CLIENT') throw new Error('Esta caja solo admite jugadores');
         setAuthToken(accessToken);
         set({ user, token: accessToken, balanceStatus: 'current', isLoading: false });
       } catch (error: any) {
@@ -46,9 +49,11 @@ export const useAuthStore = create<AuthState>()(
     };
   }, {
     name: 'happy-casino-auth',
-    partialize: state => ({ user: state.user, token: state.token }),
+    storage: createJSONStorage(() => sessionStorage),
+    partialize: state => kioskMode ? { user: null, token: null } : ({ user: state.user, token: state.token }),
     onRehydrateStorage: () => state => {
       if (state) {
+        if (kioskMode) { state.user = null; state.token = null; }
         state.sessionGeneration++;
         state.balanceStatus = 'stale';
         setAuthToken(state.token);

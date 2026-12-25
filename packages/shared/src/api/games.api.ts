@@ -5,6 +5,7 @@ import type { PlayInput, BlackjackAction, VideoPokerAction, RoundResponse } from
 import { apiRequest } from './client';
 
 export const gamesApi = {
+  pending: () => apiRequest<{ id: string; gameId: string; amount: number }[]>('/games/pending'),
   playArcade: (input: ArcadeCommand) => apiRequest<RoundResponse>('/games/play', { method: 'POST', body: JSON.stringify(input) }),
   activeArcade: (id: ArcadeId) => apiRequest<RoundResponse | null>('/games/'+id+'/active'),
   list: () => apiRequest<Game[]>('/games'),

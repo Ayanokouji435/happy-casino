@@ -1,5 +1,6 @@
+import { CreditAdjustment } from './CreditAdjustment';
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, Input, roleLabel } from "@happy-casino/ui";
+import { Button, Card, TouchInput, roleLabel } from "@happy-casino/ui";
 import type { UserRole } from "@happy-casino/shared";
 import { adminApi, type AdminUser } from "../../api/mock";
 import {
@@ -120,10 +121,10 @@ function UserSession({ actorId, actorRole }: { actorId: string; actorRole: UserR
         <Card className="p-4 sm:p-5">
           <h2 className="mb-4 text-lg font-semibold">Crear usuario</h2>
           <form onSubmit={createUser} className="grid items-end gap-4 sm:grid-cols-2">
-            <Input id="new-user-name" label="Apodo" autoComplete="off" required minLength={3} maxLength={64} value={username} onChange={(event) => setUsername(event.target.value)} disabled={saving} />
-            <Input id="new-user-email" label="Correo" type="email" autoComplete="off" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={saving} />
-            <Input id="new-user-password" label="Contraseña" type="password" autoComplete="new-password" required minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} disabled={saving} />
-            <Input id="new-user-confirmation" label="Confirmar contraseña" type="password" autoComplete="new-password" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={saving} />
+            <TouchInput id="new-user-name" label="Apodo" autoComplete="off" required minLength={3} maxLength={64} value={username} onValue={setUsername} disabled={saving} />
+            <TouchInput id="new-user-email" label="Correo" type="email" autoComplete="off" required maxLength={254} value={email} onValue={setEmail} disabled={saving} />
+            <TouchInput id="new-user-password" label="Contraseña" type="password" autoComplete="new-password" required minLength={12} value={password} onValue={setPassword} disabled={saving} />
+            <TouchInput id="new-user-confirmation" label="Confirmar contraseña" type="password" autoComplete="new-password" required value={confirmation} onValue={setConfirmation} disabled={saving} />
             <div className="flex flex-col gap-1.5">
               <label htmlFor="new-user-role" className="text-sm font-medium text-gray-400 ml-1">Rol</label>
               <select id="new-user-role" className="min-h-11 w-full rounded-lg border border-white/20 bg-[#141722] px-3 text-white scheme-dark focus-visible:outline-2 focus-visible:outline-casino-gold" value={role} onChange={(event) => setRole(event.target.value as UserRole)} disabled={saving}>
@@ -152,6 +153,8 @@ function UserSession({ actorId, actorRole }: { actorId: string; actorRole: UserR
                 <p className={user.isActive ? 'text-emerald-300' : 'text-gray-400'}>{user.isActive ? "Activo" : "Desactivado"}</p>
               </div>
               <p className="min-w-28 text-sm tabular-nums text-gray-300">{user.wallet ? `${user.wallet.balance.toFixed(2)} créditos demo` : "Sin billetera"}</p>
+              {user.role === 'CLIENT' && user.wallet && user.isActive &&
+                <CreditAdjustment actorId={actorId} user={user} reload={load} />}
               <div className="min-w-26">
               {user.id !== MASTER_USER_ID && user.id !== actorId &&
             !(actorRole === "MANAGER" && ["ADMIN", "MANAGER"].includes(user.role)) && (

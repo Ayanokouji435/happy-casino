@@ -128,6 +128,44 @@ function Read-ServerAddress([hashtable]$Settings) {
     return $ip
 }
 
+function ConvertTo-CompanyHost([string]$Company) {
+    $normalized = $Company.ToLowerInvariant().Normalize([Text.NormalizationForm]::FormD)
+    $label = (($normalized -replace '\p{Mn}', '') -replace '[^a-z0-9]+', '-').Trim('-')
+    if ($label.Length -gt 63 -or $label -notmatch '[a-z]' -or $label -match '^xn--') {
+        throw 'Usa un nombre con letras y hasta 63 caracteres en la dirección.'
+    }
+    return "$label.local"
+}
+
+function Read-CompanyHost {
+    while ($true) {
+        $company = (Read-Host 'Nombre de la empresa para la URL [Happy Casino]').Trim()
+        if (!$company) { $company = 'Happy Casino' }
+        try { $dnsName = ConvertTo-CompanyHost $company }
+        catch { Write-Host $_.Exception.Message; continue }
+        Write-Host "Dirección de las cajas: https://$($dnsName):8443/kiosk"
+        if ((Read-Host '¿Usar esta dirección? [S/n]') -notmatch '^n') { return $dnsName }
+    }
+}
+
+function New-EdgeLauncher([string]$DnsName, [string]$IP) {
+    if ($DnsName -cnotmatch '\A[a-z0-9][a-z0-9-]{0,62}\.local\z' -or
+        $IP -notmatch '\A[0-9]{1,3}(\.[0-9]{1,3}){3}\z' -or !([Net.IPAddress]::TryParse($IP, [ref]$null))) {
+        throw 'Dirección de la caja inválida.'
+    }
+    # Isolate the persistent cabinet profile and resolve only this host inside Edge.
+    return (@(
+        '@echo off'
+        'setlocal'
+        'set "edge=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"'
+        'if not exist "%edge%" set "edge=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"'
+        'if not exist "%edge%" set "edge=%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe"'
+        'if not exist "%edge%" (echo Microsoft Edge no disponible. & pause & exit /b 1)'
+        ('start "" "%edge%" --user-data-dir="%LOCALAPPDATA%\HappyCasino\Caja-{0}" --no-first-run --start-fullscreen --host-resolver-rules="MAP {0} {1}" "https://{0}:8443/kiosk"' -f $DnsName, $IP)
+        ''
+    ) -join "`r`n")
+}
+
 function Get-ServerCertificate([string]$IP, [string]$Directory, [string]$Passphrase) {
     $pfx = Join-Path $Directory 'server.pfx'
     $pem = Join-Path $Directory 'server.pem'
@@ -136,16 +174,29 @@ function Get-ServerCertificate([string]$IP, [string]$Directory, [string]$Passphr
     $secure = ConvertTo-SecureString $Passphrase -AsPlainText -Force
     $installed = $null
     $issued = $null
+    $dnsName = $null
     $tempPfx = Join-Path $Directory ([Guid]::NewGuid().ToString('N') + '.pfx')
     try {
         if (Test-Path -LiteralPath $pfx) {
             $installed = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
                 $pfx, $secure, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
-        } else {
+            $current = $installed.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::DnsName, $false)
+            if ($current -cmatch '\A[a-z0-9][a-z0-9-]{0,62}\.local\z') {
+                $dnsName = $current
+            } else {
+                Write-Host 'El certificado actual solo permite acceso por IP. Para añadir la empresa hay que volver a distribuir el certificado y vincular las cajas en la nueva dirección.'
+                if ((Read-Host '¿Emitir el nuevo certificado ahora? [s/N]') -match '^s') {
+                    $installed.Dispose()
+                    $installed = $null
+                }
+            }
+        }
+        if (!$installed) {
+            $dnsName = Read-CompanyHost
             $options = @{
                 Type = 'SSLServerAuthentication'
-                Subject = "CN=$IP"
-                TextExtension = "2.5.29.17={text}IPAddress=$IP"
+                Subject = "CN=$dnsName"
+                TextExtension = "2.5.29.17={text}DNS=$dnsName&IPAddress=$IP"
                 KeyExportPolicy = 'Exportable'
                 CertStoreLocation = 'Cert:\CurrentUser\My'
                 HashAlgorithm = 'SHA256'
@@ -153,7 +204,8 @@ function Get-ServerCertificate([string]$IP, [string]$Directory, [string]$Passphr
             }
             $issued = New-SelfSignedCertificate @options
             Export-PfxCertificate -Cert $issued -FilePath $tempPfx -Password $secure -CryptoAlgorithmOption AES256_SHA256 | Out-Null
-            [IO.File]::Move($tempPfx, $pfx)
+            if (Test-Path -LiteralPath $pfx) { Write-InstallFile $pfx ([IO.File]::ReadAllBytes($tempPfx)) }
+            else { [IO.File]::Move($tempPfx, $pfx) }
             $installed = $issued
         }
         if ($installed.NotAfter -le (Get-Date)) { throw 'El certificado HTTPS del servidor venció.' }
@@ -161,7 +213,12 @@ function Get-ServerCertificate([string]$IP, [string]$Directory, [string]$Passphr
         $lines = @('-----BEGIN CERTIFICATE-----', $base64, '-----END CERTIFICATE-----', '')
         Write-InstallFile $pem ($lines -join [Environment]::NewLine)
         $sha = [Security.Cryptography.SHA256]::Create()
-        try { return [BitConverter]::ToString($sha.ComputeHash($installed.RawData)).Replace('-', '').ToLowerInvariant() }
+        try {
+            return @{
+                Pin = [BitConverter]::ToString($sha.ComputeHash($installed.RawData)).Replace('-', '').ToLowerInvariant()
+                DnsName = $dnsName
+            }
+        }
         finally { $sha.Dispose() }
     } finally {
         $secure.Dispose()
@@ -233,6 +290,7 @@ function Install-Server {
     $actor = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
     if (!$actor.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Ejecuta el instalador como administrador de Windows.' }
     $context = Join-Path $PSScriptRoot 'context'
+    $version = (Get-Content -LiteralPath (Join-Path $context 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
     $baseFile = Join-Path $context 'docker-compose.yml'
     $lanFile = Join-Path $context 'docker\docker-compose.lan.yml'
     if (!(Test-Path -LiteralPath $baseFile -PathType Leaf) -or !(Test-Path -LiteralPath $lanFile -PathType Leaf)) {
@@ -246,6 +304,8 @@ function Install-Server {
     Set-InstallDirectory $public -Public
     Set-InstallDirectory $private
     Set-InstallDirectory $tls
+    $versionFile = Join-Path $private 'installed.version'
+    Assert-InstallFile $versionFile
     $settingsFile = Join-Path $private 'server.env'
     Assert-InstallFile $settingsFile
     $settings = @{}
@@ -279,7 +339,7 @@ function Install-Server {
     if ($settings.HC_HTTPS_PORT -ne '8443' -or $settings.HC_TLS_PASSPHRASE -notmatch '^[0-9a-f]{64}$') {
         throw 'La configuración HTTPS instalada requiere revisión.'
     }
-    $pin = Get-ServerCertificate -IP $ip -Directory $tls -Passphrase $settings.HC_TLS_PASSPHRASE
+    $identity = Get-ServerCertificate -IP $ip -Directory $tls -Passphrase $settings.HC_TLS_PASSPHRASE
     foreach ($name in @($settings.Keys) + @('INIT_EMPTY_DATABASE', 'COMPOSE_PROFILES', 'COMPOSE_ENV_FILES')) {
         [Environment]::SetEnvironmentVariable($name, $null, 'Process')
     }
@@ -291,6 +351,11 @@ function Install-Server {
     Invoke-Compose @('--profile', 'bootstrap', 'build', 'api', 'initialize')
     Invoke-Compose @('up', '-d', '--wait', '--wait-timeout', '120', 'postgres')
     $status = Get-RootStatus
+    if ($status -eq 'ROOT_PRESENT') {
+        Write-Host 'Verificando una copia de la base existente antes de actualizar la API.'
+        $env:PATH = (Split-Path -Parent $script:DockerExe) + ';' + $env:PATH
+        & (Join-Path $PSScriptRoot 'Maintenance.ps1') -Action Backup
+    }
     if ($status -eq 'UNAVAILABLE') {
         Write-Host 'Comprobando que la base sea nueva y creando únicamente el esquema.'
         Invoke-Compose @('--profile', 'bootstrap', 'run', '--rm', '--no-deps', '-T', '-e', 'INIT_EMPTY_DATABASE=CONFIRM_EMPTY_DATABASE_ONLY', 'initialize')
@@ -319,10 +384,19 @@ function Install-Server {
     $publicCert = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $tls 'server.pem'))
     try { Write-InstallFile $certificate $publicCert.RawData }
     finally { $publicCert.Dispose() }
+    if ($identity.DnsName) {
+        $launcher = Join-Path $public 'Abrir-Caja.cmd'
+        Write-InstallFile $launcher (New-EdgeLauncher $identity.DnsName $ip)
+        Write-Host "Caja: https://$($identity.DnsName):8443/kiosk"
+        Write-Host "Copia $launcher a shell:startup de la cuenta de cada caja para abrir Edge a pantalla completa."
+        Write-Host "Para usar el nombre fuera del acceso de Edge, configura $($identity.DnsName) en la red local con IP $ip."
+    }
+    Write-InstallFile $versionFile $version
+    Write-Host "Happy Casino $version"
     Write-Host "Cliente: https://$($ip):8443/"
     Write-Host "Administración: https://$($ip):8443/owner/"
     Write-Host "Certificado público para los navegadores: $certificate"
-    Write-Host "Huella SHA-256: $pin"
+    Write-Host "Huella SHA-256: $($identity.Pin)"
 }
 
 $mutex = [Threading.Mutex]::new($false, 'Global\HappyCasinoLanSetup')

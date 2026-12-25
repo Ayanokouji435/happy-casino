@@ -97,7 +97,7 @@ export const arcade = [
     'crash',
     'Crash',
     'Interactivos',
-    'Elige un cobro automático o cobra antes. El multiplicador sube 0,25× por segundo. Cuenta el instante en que el servidor recibe el cobro. Si alcanza el punto de caída antes o al cobrar, pierdes. Al volver se aplica el límite elegido.',
+    'Elige un cobro automático o cobra antes. El multiplicador sube 0,25× por segundo. Cuenta el instante en que el servidor recibe el cobro. Si alcanza el punto de caída antes o al cobrar, pierdes. El servidor cierra la ronda al llegar al límite o a la caída aunque te desconectes.',
     ['1.5×', '2×', '3×', '5×'],
   ),
   game(

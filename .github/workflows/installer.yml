@@ -35,6 +35,18 @@ jobs:
       - run: npm run prisma:generate --workspace=@happy-casino/server
       - run: npm run build:server
       - run: node tools/check-arcade.cjs
+      - name: Validar scripts del servidor y tipos de ambas interfaces
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem tools/windows-server/*.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { throw ($errors.Message -join [Environment]::NewLine) }
+          }
+          node node_modules/typescript/bin/tsc -p apps/client-app
+          if ($LASTEXITCODE) { throw 'Tipos incorrectos en Cliente' }
+          node node_modules/typescript/bin/tsc -p apps/owner-app
+          if ($LASTEXITCODE) { throw 'Tipos incorrectos en Administración' }
       - name: Compilar Cliente y Administración y empaquetar el servidor
         shell: pwsh
         run: |
@@ -49,6 +61,11 @@ jobs:
           $env:MAKENSIS = Join-Path $env:NSISDIR 'makensis.exe'
           npm run dist:server
           if ($LASTEXITCODE) { throw 'Error al generar el instalador' }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          foreach ($app in 'client','owner') {
+            $html = Get-Content "build/web/$app/index.html" -Raw
+            if (!$html.Contains(('<meta name="hc-version" content="{0}"' -f $version))) { throw "Versión incorrecta en $app" }
+          }
           $files = @(Get-ChildItem release/HappyCasino-Server-Setup-*.exe -File)
           if ($files.Count -ne 1) { throw 'Se esperaba un solo instalador' }
           $file = $files[0]

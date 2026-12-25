@@ -1,3 +1,5 @@
+import { gameTheme, Die, Flight } from './GameArt';
+import { useLimits } from './use-limits';
 import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, BookOpen, Volume2, VolumeX } from 'lucide-react';
@@ -33,6 +35,7 @@ function Table({ id }: { id: ArcadeId }) {
     current,
   );
   const [round, setRound] = useState<RoundResponse | null>(null);
+  const limits = useLimits(id);
   const [amount, setAmount] = useState('10');
   const [choice, setChoice] = useState(0);
   const [error, setError] = useState('');
@@ -47,7 +50,7 @@ function Table({ id }: { id: ArcadeId }) {
   const view = round?.result.arcade;
   const blocked = loading || !ready || !!pending || !checked;
   const stake = Number(amount);
-  const valid = stake >= 1 && stake <= 100 && Math.abs(stake * 100 - Math.round(stake * 100)) < 1e-8;
+  const valid = limits.valid(stake);
   const cash = live && view?.moves.includes('Cobrar') && id !== 'crash';
   const disabled = blocked || !valid || balance == null || stake > balance;
   const message = (e: unknown) => (e instanceof Error ? e.message : 'Conexión interrumpida');
@@ -155,7 +158,7 @@ function Table({ id }: { id: ArcadeId }) {
     });
   }
   return (
-    <section className="arcade-room">
+    <section className="arcade-room" data-game={id} style={gameTheme(id)}>
       <div className="flex items-center justify-between gap-2">
         <Link to="/lobby" className="flex min-h-11 items-center gap-1 text-sm text-gray-300">
           <ChevronLeft size={18} /> Sala de juegos
@@ -271,15 +274,15 @@ function Table({ id }: { id: ArcadeId }) {
                 id="stake"
                 aria-label="Apuesta en créditos"
                 type="number"
-                min={1}
-                max={100}
+                min={limits.min}
+                max={limits.max}
                 step=".01"
                 value={amount}
                 disabled={blocked}
                 onValue={setAmount}
               />
               <div className="flex gap-2">
-                {[1, 5, 10, 25].map((n) => (
+                {[1, 5, 10, 25].filter(limits.valid).map((n) => (
                   <button
                     className="choice flex-1"
                     disabled={blocked}
@@ -291,7 +294,7 @@ function Table({ id }: { id: ArcadeId }) {
                   </button>
                 ))}
               </div>
-              <small>Mínimo 1 · Máximo 100</small>
+              <small>{limits.label}</small>
               {!!game.choices.length && (
                 <>
                   <h2>{id === 'crash' ? 'Cobro automático' : 'Tu selección'}</h2>
@@ -409,13 +412,22 @@ function Board({
   }, [disabled, id, live]);
   if (id === 'crash' && live)
     return (
-      <div className="text-center">
+      <div className="w-full text-center">
+        <Flight clock={clock} target={v.target ?? 1} />
         <strong className="text-5xl text-amber-200">
           {stopped ? 'Fin' : (1 + Math.floor(clock / 40) / 100).toFixed(2) + '×'}
         </strong>
         {offline && <p>Reconectando…</p>}
       </div>
     );
+  if (id === 'tower') return <div className="tower-track">
+    {Array.from({ length: 8 }, (_, i) => <div key={i}>
+      <b>{i+1}</b>
+      {['←','↑','→'].map(arrow => <span key={arrow} className={v.tiles[i]?.startsWith(arrow) ? 'chosen' : ''}>
+        {v.tiles[i]?.startsWith(arrow) ? v.tiles[i] : '·'}
+      </span>)}
+    </div>)}
+  </div>;
   const grid = ['mines', 'scratch', 'bingo', 'jaguar'].includes(id);
   const cells = frames?.[frame] ?? v.tiles;
   return (
@@ -444,6 +456,8 @@ function Board({
       )}
       <div className={'pieces ' + (grid ? 'matrix ' + id : '')}>
         {cells.map((x, i) => {
+          const die = ['⚀','⚁','⚂','⚃','⚄','⚅'].indexOf(x);
+          if (die >= 0) return <span className="rolled" key={i}><Die value={die+1} /></span>;
           const face = /^(10|[2-9AJQK])[♣♦♥♠]$/.test(x);
           const label = String(i + 1);
           const marked = id === 'bingo' && (x === '★' || v.marks?.includes(Number(x)));
@@ -456,7 +470,7 @@ function Board({
           return (
             <span
               key={frame + ':' + i}
-              className={marked ? 'marked' : face ? 'face' : x === '·' ? 'divider' : ''}
+              className={marked ? 'marked' : face ? 'face' : x === '·' ? 'divider' : x === '✹' ? 'trap' : x === '◆' ? 'gem' : ''}
               style={face && /[♥♦]/.test(x) ? { color: '#b42340' } : undefined}
             >
               {x}

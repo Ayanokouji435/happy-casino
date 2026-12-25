@@ -1,3 +1,4 @@
+import { ClassicHeading, Die } from './GameArt';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, gamesApi, walletApi } from '@happy-casino/shared';
 import type { DicePick } from '@happy-casino/shared';
@@ -174,7 +175,7 @@ function DemoGameSession({ gameId }: { gameId: DemoGameId }) {
 
   return (
     <div className="mx-auto max-h-[calc(100dvh-4rem)] max-w-3xl overflow-y-auto">
-      <h1 className="mb-2 font-display text-3xl font-bold">{gameId === 'dice' ? 'Dados Alto/Bajo' : 'Keno'}</h1>
+      <ClassicHeading id={gameId} title={gameId === 'dice' ? 'Dados Alto/Bajo' : 'Keno'} />
       <p className="mb-6 text-gray-300">{gameRules[gameId]}</p>
       <Card className="space-y-5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
@@ -238,6 +239,10 @@ function DemoGameSession({ gameId }: { gameId: DemoGameId }) {
           </Button>}
         </div>
         <div role="status" className="space-y-2">
+          {result && <div className="flex justify-center gap-4 py-3">
+            {result.gameId === 'dice' ? result.dice.map((value,i) => <Die key={i} value={value} />) :
+              result.drawn.map(value => <span key={value} className={'keno-ball' + (result.numbers.includes(value) ? ' hit' : '')}>{value}</span>)}
+          </div>}
           {loading && <p>Confirmando la operación…</p>}
           {result?.gameId === 'dice' && <p className="font-semibold">
             Elegiste {dicePickLabel(result.pick)}. Dados {result.dice.join(' + ')} · Total {result.total}.

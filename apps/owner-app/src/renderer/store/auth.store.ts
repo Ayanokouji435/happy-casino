@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { authApi, setAuthToken, type User } from "@happy-casino/shared";
 interface SessionSnapshot {
   userId: string;
@@ -15,71 +14,56 @@ interface AuthState {
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
 }
+localStorage.removeItem('happy-casino-owner-auth');
 export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => {
-      const begin = () => {
-        const generation = get().sessionGeneration + 1;
-        setAuthToken(null);
-        set({
-          user: null,
-          token: null,
-          sessionGeneration: generation,
-          isLoading: true,
-          error: null,
-        });
-        return generation;
-      };
-      return {
+  (set, get) => {
+    const begin = () => {
+      const generation = get().sessionGeneration + 1;
+      setAuthToken(null);
+      set({
         user: null,
         token: null,
-        sessionGeneration: 0,
-        isLoading: false,
+        sessionGeneration: generation,
+        isLoading: true,
         error: null,
-        login: async (username, password) => {
-          const generation = begin();
-          try {
-            const { accessToken, user } = await authApi.login({
-              username,
-              password,
-            });
-            if (get().sessionGeneration !== generation) return;
-            if (user.role === "CLIENT")
-              throw new Error(
-                "Esta aplicación requiere una cuenta de personal autorizada",
-              );
-            setAuthToken(accessToken);
-            set({ user, token: accessToken, isLoading: false });
-          } catch (cause: any) {
-            if (get().sessionGeneration !== generation) return;
-            set({
-              error: cause.message || "Error de autenticación",
-              isLoading: false,
-            });
-            throw cause;
-          }
-        },
-        logout: () => {
-          begin();
-          set({ isLoading: false });
-        },
-      };
-    },
-    {
-      name: "happy-casino-owner-auth",
-      partialize: (state) => ({ user: state.user, token: state.token }),
-      onRehydrateStorage: () => (state) => {
-        if (state) {
-          state.sessionGeneration++;
-          if (state.token === "mock-admin-token") {
-            state.user = null;
-            state.token = null;
-          }
-          setAuthToken(state.token);
+      });
+      return generation;
+    };
+    return {
+      user: null,
+      token: null,
+      sessionGeneration: 0,
+      isLoading: false,
+      error: null,
+      login: async (username, password) => {
+        const generation = begin();
+        try {
+          const { accessToken, user } = await authApi.login({
+            username,
+            password,
+          });
+          if (get().sessionGeneration !== generation) return;
+          if (user.role === "CLIENT")
+            throw new Error(
+              "Esta aplicación requiere una cuenta de personal autorizada",
+            );
+          setAuthToken(accessToken);
+          set({ user, token: accessToken, isLoading: false });
+        } catch (cause: any) {
+          if (get().sessionGeneration !== generation) return;
+          set({
+            error: cause.message || "Error de autenticación",
+            isLoading: false,
+          });
+          throw cause;
         }
       },
-    },
-  ),
+      logout: () => {
+        begin();
+        set({ isLoading: false });
+      },
+    };
+  },
 );
 export function captureSession(): SessionSnapshot | null {
   const state = useAuthStore.getState();

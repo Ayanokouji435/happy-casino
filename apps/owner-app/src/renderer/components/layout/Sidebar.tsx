@@ -1,13 +1,16 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { roleLabel } from '@happy-casino/ui';
 import type { UserRole } from '@happy-casino/shared';
-import { BarChart3, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, Users } from 'lucide-react';
+import { Gamepad2, History, BarChart3, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, Users } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuthStore } from '../../store/auth.store';
 
 const links: { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[] }[] = [
   { to: '/dashboard', label: 'Inicio', icon: LayoutDashboard, roles: ['ADMIN', 'MANAGER', 'ACCOUNTANT'] },
   { to: '/users', label: 'Usuarios', icon: Users, roles: ['ADMIN', 'MANAGER'] },
+  { to: '/games', label: 'Juegos', icon: Gamepad2, roles: ['ADMIN', 'MANAGER'] },
+  { to: '/machines', label: 'Máquinas', icon: MonitorPlay, roles: ['ADMIN', 'MANAGER'] },
+  { to: '/audit', label: 'Auditoría', icon: History, roles: ['ADMIN', 'MANAGER'] },
   { to: '/orders', label: 'Cola de pedidos', icon: ClipboardList, roles: ['ADMIN', 'MANAGER', 'BARTENDER', 'WAITER'] },
   { to: '/reports', label: 'Reportes', icon: BarChart3, roles: ['ADMIN', 'MANAGER', 'ACCOUNTANT'] },
   { to: '/terminal', label: 'Operación de sala', icon: MonitorPlay, roles: ['PIT_BOSS', 'DEALER'] },

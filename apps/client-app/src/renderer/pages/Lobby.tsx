@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { gameTheme, Die } from './games/GameArt';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { arcade, gamesApi, type Category } from '@happy-casino/shared';
 import {
@@ -23,7 +24,7 @@ import {
   CircleDollarSign,
 } from 'lucide-react';
 import { TouchInput } from '@happy-casino/ui';
-import { useAuthStore } from '../store/auth.store';
+import { captureSession, refreshBalance, useAuthStore } from '../store/auth.store';
 import './lobby.css';
 
 const classics = [
@@ -52,7 +53,6 @@ const order = [
 ];
 const catalog = [...order.map((id) => byId.get(id)!), ...games.filter((g) => !order.includes(g.id))];
 const categories: Category[] = ['Cartas', 'Mesa', 'Interactivos', 'Tragamonedas'];
-const palettes = ['#237967', '#754cb5', '#b0334c', '#b26528', '#215ba1', '#973d77', '#1c789a', '#8e354c'];
 const icons: Record<string, typeof Gem> = {
   mines: Gem,
   crash: Rocket,
@@ -112,7 +112,9 @@ export function Cover({ id }: { id: string }) {
   const Icon = icons[id] ?? Crown;
   return (
     <div className="cover" aria-hidden="true">
-      {hands[id] ? (
+      {['dice','sicbo','craps'].includes(id) ? (
+        <div className="flex gap-3"><Die value={id === 'dice' ? 5 : 3} /><Die value={id === 'craps' ? 4 : 6} /></div>
+      ) : id === 'jaguar' ? <Jaguar /> : hands[id] ? (
         <div className="hand">
           {hands[id].map((c, i, all) => (
             <span
@@ -175,6 +177,14 @@ const normalize = (s: string) =>
     .toLowerCase();
 export function Lobby() {
   const user = useAuthStore((s) => s.user)!;
+  useEffect(() => {
+    // Staff may adjust demo credits while the player waits in the lobby.
+    const session = captureSession();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refreshBalance(session).catch(() => {});
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [user.id]);
   return <Library key={user.id} userId={user.id} />;
 }
 function Library({ userId }: { userId: string }) {
@@ -185,19 +195,22 @@ function Library({ userId }: { userId: string }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<Set<string> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState<Awaited<ReturnType<typeof gamesApi.pending>>>([]);
   useEffect(() => {
     let mounted = true;
-    gamesApi
-      .list()
-      .then((list) => {
-        if (mounted) setActive(new Set(list.filter((g) => g.isActive).map((g) => g.id)));
-      })
-      .catch(() => {
-        if (mounted) setFailed(true);
-      });
-    return () => {
-      mounted = false;
-    };
+    let timer: number;
+    async function poll() {
+      try {
+        const [list, rounds] = await Promise.all([gamesApi.list(), gamesApi.pending()]);
+        if (!mounted) return;
+        setActive(new Set(list.filter(g => g.isActive).map(g => g.id)));
+        setPending(rounds);
+        setFailed(false);
+      } catch { if (mounted) setFailed(true); }
+      if (mounted) timer = window.setTimeout(poll, 15000);
+    }
+    void poll();
+    return () => { mounted = false; clearTimeout(timer); };
   }, []);
   const visible = (filter === 'Recientes' ? recent.map((id) => byId.get(id)!) : catalog).filter(
     (g) =>
@@ -229,6 +242,12 @@ function Library({ userId }: { userId: string }) {
           />
         </div>
       </header>
+      {pending.length > 0 && <section className="my-4 flex flex-wrap gap-3" aria-label="Partidas abiertas">
+        {pending.map(round => <Link className="rounded-xl border border-casino-gold/40 bg-casino-gold/10 p-4 text-casino-gold"
+          key={round.id} to={'/game/' + round.gameId}>
+          Reanudar {byId.get(round.gameId)?.name} · {round.amount.toFixed(2)} créditos
+        </Link>)}
+      </section>}
       {featured && filter === 'Todos' && !query && (
         <Link className="spotlight" to={'/game/' + featured}>
           <div className="relative z-10">
@@ -281,7 +300,7 @@ function Library({ userId }: { userId: string }) {
           <article
             key={g.id}
             className="poster"
-            style={{ '--ink': palettes[catalog.indexOf(g) % palettes.length] } as CSSProperties}
+            style={gameTheme(g.id)}
           >
             <Link to={'/game/' + g.id}>
               <Cover id={g.id} />

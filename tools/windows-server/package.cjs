@@ -53,6 +53,8 @@ function build() {
       Section
         SetOutPath "$INSTDIR"
         File "tools\\windows-server\\Install-Server.ps1"
+        File "tools\\windows-server\\Maintenance.ps1"
+        File "tools\\windows-server\\Update-Server.ps1"
         ${commands.join('\n')}
         SetOutPath "$INSTDIR"
         ExecWait '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\\Install-Server.ps1"' $0

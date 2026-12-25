@@ -1,4 +1,6 @@
 import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { lockPhysicalOperation } from '../../common/physical-lock';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { cents, credits, exactBody, walletCommand, ledgerMovement } from '../../common/credits';
@@ -33,7 +35,110 @@ const score = (hand: PlayingCard[]) => {
 @Injectable()
 export class GamesService {
   constructor(private prisma: PrismaService) {}
-  // Internal seams for deterministic tests, never configurable by HTTP/client input.
+  private sweep?: NodeJS.Timeout;
+  private stopping = false;
+  private readonly log = new Logger(GamesService.name);
+
+  onModuleInit() {
+    const run = async () => {
+      try { await this.settleCrash(); }
+      catch { this.log.error('No se pudo consultar Crash. Se reintentará en el próximo ciclo.'); }
+      if (!this.stopping) this.sweep = setTimeout(run, 1000);
+    };
+    void run();
+  }
+
+  onModuleDestroy() {
+    this.stopping = true;
+    clearTimeout(this.sweep);
+  }
+
+  // Use the persisted time and limit, including after a server restart.
+  async settleCrash() {
+    const rounds = await this.prisma.gameRound.findMany({
+      where: { gameId: 'crash', status: 'playing' },
+      select: { id: true, userId: true, state: true },
+    });
+    for (const candidate of rounds) {
+      try {
+        const state = candidate.state as unknown as ArcadeState;
+        const stop = Math.min(state.view.target * 100, state.hidden[0]);
+        if (100 + Math.floor((Date.now() - state.start) / 40) < stop) continue;
+        await this.prisma.$transaction(async tx => {
+          // Same lock as manual cashout. Even a disabled account must settle an existing round.
+          const { userId } = candidate;
+          await tx.$queryRaw`SELECT id FROM "Wallet" WHERE "userId" = ${userId} FOR UPDATE`;
+          const round = await tx.gameRound.findFirst({
+            where: { id: candidate.id, userId, gameId: 'crash', status: 'playing' },
+          });
+          if (!round) return;
+          const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId } });
+          const next = playMove('crash', round.state as unknown as ArcadeState, 'Cobrar', this.random);
+          await this.finishMove(tx, wallet, cents(wallet.balance, false), round, next);
+        });
+      } catch { this.log.error('Error al liquidar la ronda ' + candidate.id); }
+    }
+  }
+
+  private async finishMove(tx: import('@prisma/client').Prisma.TransactionClient,
+    wallet: import('@prisma/client').Wallet, balance: number,
+    previous: import('@prisma/client').GameRound, state: ArcadeState) {
+    const live = state.view.moves.length > 0;
+    const payout = live ? 0 : Math.floor(cents(previous.amount) * Math.round(state.view.factor * 100) / 100);
+    if (payout) await ledgerMovement(tx, wallet, balance, payout, 'WIN', 'Pago de demostración: ' + previous.gameId);
+    if (!live) await tx.bet.update({
+      where: { id: previous.betId }, data: { status: payout ? 'WON' : 'LOST', payout: credits(payout) },
+    });
+    const round = await tx.gameRound.update({
+      where: { id: previous.id }, data: { state: JSON.parse(JSON.stringify(state)),
+        status: live ? 'playing' : 'done', settledAt: live ? null : new Date(), payout: credits(payout),
+        version: { increment: 1 } },
+    });
+    return this.response(round, credits(balance + payout));
+  }
+
+  pendingRounds(userId: string) {
+    return this.prisma.gameRound.findMany({
+      where: { userId, status: 'playing' }, select: { gameId: true, amount: true, id: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  async overview() {
+    await this.prisma.game.createMany({ data: CATALOG, skipDuplicates: true });
+    const ids = CATALOG.map(game => game.id);
+    const games = await this.prisma.game.findMany({ where: { id: { in: ids } }, orderBy: { name: 'asc' } });
+    const totals = await this.prisma.bet.groupBy({
+      by: ['gameId', 'status'], where: { gameId: { in: ids } },
+      _count: true, _sum: { amount: true, payout: true },
+    });
+    return games.map(game => {
+      const stats = { rounds: 0, wins: 0, pending: 0, wagered: 0, paid: 0 };
+      for (const row of totals.filter(t => t.gameId === game.id)) {
+        if (row.status === 'PENDING') { stats.pending = row._count; continue; }
+        stats.rounds += row._count;
+        if (row.status === 'WON') stats.wins = row._count;
+        stats.wagered += row._sum.amount ?? 0;
+        stats.paid += row._sum.payout ?? 0;
+      }
+      return { ...game, ...stats };
+    });
+  }
+
+  configure(actor: { id: string; role: string }, id: string, body: any) {
+    exactBody(body, ['minBet', 'maxBet', 'isActive']);
+    const min = cents(body.minBet), max = cents(body.maxBet);
+    const definition = CATALOG.find(g => g.id === id);
+    if (!definition || typeof body.isActive !== 'boolean' || min > max || max > 100000)
+      throw new BadRequestException('Comprueba el juego y los límites de 0,01 a 1000 créditos');
+    const data = { minBet: credits(min), maxBet: credits(max), isActive: body.isActive };
+    return this.prisma.$transaction(async tx => {
+      await lockPhysicalOperation(tx, actor, { protectActor: true });
+      return tx.game.upsert({ where: { id }, create: { ...definition, ...data }, update: data });
+    });
+  }
+
+  // Internal seam for deterministic tests, never configurable by HTTP/client input.
   private random = (max: number) => randomInt(max);
   private makeDeck(): PlayingCard[] {
     const deck: PlayingCard[] = [];
@@ -60,8 +165,12 @@ export class GamesService {
     if (!game.isActive || game.type.toLowerCase() !== id) throw new BadRequestException('Juego no disponible');
     return game;
   }
+  private catalogReady = false;
   async getGames() {
-    await this.prisma.game.createMany({ data: CATALOG, skipDuplicates: true });
+    if (!this.catalogReady) {
+      await this.prisma.game.createMany({ data: CATALOG, skipDuplicates: true });
+      this.catalogReady = true;
+    }
     return this.prisma.game.findMany({ where: { id: { in: CATALOG.map(game => game.id) }, isActive: true } });
   }
   async getGame(id: string) {
@@ -259,20 +368,17 @@ export class GamesService {
       } else {
         previous=await tx.gameRound.findFirst({where:{id:input.roundId,userId,gameId}});
         if(!previous)throw new NotFoundException('Ronda no disponible');
+        if (gameId === 'crash' && previous.status === 'done' && input.move === 'Cobrar')
+          return this.response(previous, credits(balance));
         if(previous.status!=='playing'||previous.version!==input.version)throw new ConflictException('La partida cambió. Actualiza la ronda.');
-        stake=cents(previous.amount);
         state=playMove(gameId,previous.state as unknown as ArcadeState,input.move,this.random);
+        return this.finishMove(tx, wallet, balance, previous, state);
       }
       const live=state.view.moves.length>0;
       const payout=live?0:Math.floor(stake*Math.round(state.view.factor*100)/100);
       if(payout)await ledgerMovement(tx,wallet,balance,payout,'WIN','Pago de demostración: '+gameId);
       const outcome={payout:credits(payout),status:live?'PENDING':payout?'WON':'LOST'} as const;
       const data={state:JSON.parse(JSON.stringify(state)),status:live?'playing':'done',settledAt:live?null:new Date(),payout:outcome.payout};
-      if(previous) {
-        if(!live)await tx.bet.update({where:{id:previous.betId},data:outcome});
-        const round=await tx.gameRound.update({where:{id:previous.id},data:{...data,version:{increment:1}}});
-        return this.response(round,credits(balance+payout));
-      }
       const entry={userId,gameId,amount:credits(stake)};
       const bet=await tx.bet.create({data:{...entry,...outcome}});
       const round=await tx.gameRound.create({data:{...entry,...data,betId:bet.id}});

@@ -30,7 +30,7 @@ function validate(key: string, value: any) {
     const game=arcade.find(g=>g.id===gameId);
     valid &&= !!game && isArcade(gameId) && value.gameId===gameId &&
       ('amount' in value
-      ? exact(value,['gameId','amount','choice','requestId']) && amount(value.amount,1,100) &&
+      ? exact(value,['gameId','amount','choice','requestId']) && amount(value.amount,.01,1000) &&
         Number.isInteger(value.choice) && value.choice>=0 && value.choice<Math.max(1,game.choices.length)
       : exact(value,['gameId','roundId','version','move','requestId']) && id(value.roundId) &&
         Number.isSafeInteger(value.version) && value.version>=0 && typeof value.move==='string' && value.move.length<=40);
@@ -47,14 +47,14 @@ function validate(key: string, value: any) {
     if (scope === 'dealer') valid &&= value.kind === 'start' ? exact(value, ['kind','tableId','requestId']) : value.kind === 'finish' && exact(value, ['kind','tableId','roundId','version','requestId']) && entity(value.roundId) && Number.isSafeInteger(value.version) && value.version >= 0;
     else valid &&= value.kind === 'assign' ? exact(value, ['kind','tableId','dealerId','requestId']) && (value.dealerId === null || entity(value.dealerId)) : value.kind === 'recover' && exact(value, ['kind','tableId','roundId','reason','requestId']) && entity(value.roundId) && typeof value.reason === 'string' && value.reason.trim().length >= 5 && value.reason.length <= 200 && !/[\x00-\x1f]/.test(value.reason);
   }
-  else if (scope === 'blackjack') valid &&= value?.kind === 'start' ? exact(value,['kind','input']) && exact(value.input,['gameId','amount','requestId']) && value.input.gameId === 'blackjack' && amount(value.input.amount,5,1000) : value?.kind === 'action' && exact(value,['kind','roundId','input']) && typeof value.roundId === 'string' && value.roundId.length > 0 && value.roundId.length <= 100 && exact(value.input,['action','version','requestId']) && ['hit','stand'].includes(value.input.action) && Number.isSafeInteger(value.input.version) && value.input.version >= 0;
+  else if (scope === 'blackjack') valid &&= value?.kind === 'start' ? exact(value,['kind','input']) && exact(value.input,['gameId','amount','requestId']) && value.input.gameId === 'blackjack' && amount(value.input.amount,.01,1000) : value?.kind === 'action' && exact(value,['kind','roundId','input']) && typeof value.roundId === 'string' && value.roundId.length > 0 && value.roundId.length <= 100 && exact(value.input,['action','version','requestId']) && ['hit','stand'].includes(value.input.action) && Number.isSafeInteger(value.input.version) && value.input.version >= 0;
   else if (scope === 'videopoker') valid &&= isVideoPokerCommand(value);
   else if (scope === 'dice' || scope === 'keno') {
     valid &&= exact(value, ['gameId', 'amount', 'requestId', scope === 'dice' ? 'pick' : 'numbers'])
       && value.gameId === scope && validId(value.requestId) && (creditCents(value.amount) ?? 0) > 0
       && (scope === 'dice' ? value.pick === 'low' || value.pick === 'high' : isNumberSet(value.numbers));
   }
-  else valid &&= exact(value,['gameId','amount','requestId',...(scope === 'roulette' ? ['color'] : [])]) && value.gameId === scope && amount(value.amount,1,scope === 'slots' ? 100 : 500) && (scope !== 'roulette' || ['red','black'].includes(value.color));
+  else valid &&= exact(value,['gameId','amount','requestId',...(scope === 'roulette' ? ['color'] : [])]) && value.gameId === scope && amount(value.amount,.01,1000) && (scope !== 'roulette' || ['red','black'].includes(value.color));
   if (!valid) throw new Error('Pendiente inválido o dañado: no se enviará ni se borrará. Requiere recuperar el registro original o soporte');
 }
 type RecordValue = { key: string; origin: string; scope: string; version: number; command: any };

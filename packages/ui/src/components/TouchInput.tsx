@@ -7,6 +7,7 @@ export function TouchInput({
   onValue,
   ...props
 }: Omit<InputProps, 'onChange'> & { onValue: (text: string) => void }) {
+  const touch = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState('');
   const [upper, setUpper] = useState(false);
@@ -38,9 +39,11 @@ export function TouchInput({
         {...props}
         inputMode="none"
         onChange={(e) => onValue(e.target.value)}
-        onPointerUp={(e) => {
+        // Wait for the synthesized click so it cannot strike a key in the new dialog.
+        onPointerDown={e => { touch.current = e.pointerType !== 'mouse'; }}
+        onClick={(e) => {
           if (
-            e.pointerType === 'mouse' ||
+            !touch.current ||
             props.disabled ||
             props.readOnly ||
             e.currentTarget.matches(':disabled')

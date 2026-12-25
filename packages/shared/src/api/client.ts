@@ -85,7 +85,11 @@ export async function apiRequest<T>(
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
 
-  const response = await apiFetch(path, { ...options, headers });
+  const sentToken = authToken;
+  const response = await apiFetch(path, { ...options, headers, signal: options.signal ?? AbortSignal.timeout(30000) });
+  if (response.status === 401 && sentToken && authToken === sentToken && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new Event('casino-session-expired'));
+  }
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
 

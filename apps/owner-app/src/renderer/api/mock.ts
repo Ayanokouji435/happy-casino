@@ -1,5 +1,3 @@
-// Legacy import path retained for the un-routed audit template only.
-// No simulated users, credentials, tokens, financial data or successful mutations.
 import { apiRequest, type UserRole } from "@happy-casino/shared";
 export interface AdminUser {
   id: string;
@@ -15,7 +13,9 @@ export type CreateAdminUser = Pick<AdminUser, "username" | "email" | "role"> & {
 export interface AuditLog {
   id: string;
   adminName: string;
-  action: string;
+  reason: string;
+  amount: number;
+  balances: { before: number; after: number };
   target: string;
   date: string;
 }
@@ -31,7 +31,5 @@ export const adminApi = {
       "/admin/users/" + encodeURIComponent(id) + "/status",
       { method: "PATCH", body: JSON.stringify({ isActive }) },
     ),
-  // This template is not routed or claimed as a delivered audit feature. A missing
-  // endpoint remains an explicit HTTP error, never invented audit records.
   getLogs: () => apiRequest<AuditLog[]>("/admin/audit"),
 };

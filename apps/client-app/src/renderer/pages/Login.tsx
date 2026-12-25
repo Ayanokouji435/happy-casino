@@ -1,3 +1,4 @@
+import { kioskMode } from '../kioskMode';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, TouchInput } from '@happy-casino/ui';
@@ -41,8 +42,8 @@ export function Login() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <TouchInput label="Apodo" id="login-username" autoComplete="username" autoCapitalize="none" value={username} onValue={setUsername} required />
-          <TouchInput label="Contraseña" id="login-password" type="password" autoComplete="current-password" value={password} onValue={setPassword} required />
+          <TouchInput label="Apodo" id="login-username" autoComplete={kioskMode ? 'off' : 'username'} autoCapitalize="none" value={username} onValue={setUsername} required />
+          <TouchInput label="Contraseña" id="login-password" type="password" autoComplete={kioskMode ? 'off' : 'current-password'} value={password} onValue={setPassword} required />
           
           {error && <div className="text-sm text-casino-red bg-casino-red/10 p-3 rounded-lg border border-casino-red/20">{error}</div>}
           

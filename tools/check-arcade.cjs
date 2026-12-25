@@ -8,7 +8,41 @@ const zero = () => 0;
 const start = (id, choice = 0, random = zero) => startGame(id, choice, random, 0);
 const play = (id, state, move, now = 0) => playMove(id, state, move, zero, now);
 
+// Simulate a restart with an expired Crash round. The second sweep sees a stale
+// snapshot, as when another worker already settled under the same wallet lock.
+async function checkSettlement(random, payout) {
+  const row = { id: 'old', userId: 'demo', betId: 'bet', gameId: 'crash', state: start('crash', 0, random),
+    amount: 10, version: 0, status: 'playing' };
+  const snapshot = structuredClone(row);
+  const wallet = { id: 'test', userId: 'demo', balance: 90 };
+  const payments = [];
+  const db = {
+    $transaction: run => run(db),
+    $queryRaw: async () => [],
+    gameRound: {
+      findMany: async () => [snapshot],
+      findFirst: async () => row.status === 'playing' ? row : null,
+      update: async ({ data }) => Object.assign(row, data, { version: row.version + data.version.increment }),
+    },
+    wallet: {
+      findUniqueOrThrow: async () => wallet,
+      update: async ({ data }) => Object.assign(wallet, data),
+    },
+    transaction: { create: async ({ data }) => payments.push(data.amount) },
+    bet: { update: async ({ data }) => assert.equal(data.payout, payout) },
+  };
+  const service = new GamesService(db);
+  await service.settleCrash();
+  await service.settleCrash();
+  assert.equal(row.status, 'done');
+  assert.equal(row.version, 1);
+  assert.equal(wallet.balance, 90 + payout);
+  assert.deepEqual(payments, payout ? [payout] : []);
+}
+
 async function check() {
+  await checkSettlement(zero, 15);
+  await checkSettlement(n => n - 1, 0);
   assert.equal(new Set(arcade.map((g) => g.id)).size, 20);
   const service = new GamesService(null);
   let seed = 442;

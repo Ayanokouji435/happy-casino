@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { Games } from './pages/Games';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { MonitorPlay } from 'lucide-react';
 import type { UserRole } from '@happy-casino/shared';
@@ -6,6 +7,8 @@ import { useAuthStore } from './store/auth.store';
 import { AppLayout } from './components/layout/AppLayout';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
+import { Machines } from './pages/Machines';
+import { AuditLog } from './pages/audit/AuditLog';
 import { UserList } from './pages/users/UserList';
 import { OrdersView } from './pages/orders/OrdersView';
 import { Revenue } from './pages/reports/Revenue';
@@ -63,6 +66,9 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomeRoute /> },
       { path: 'dashboard', element: <RoleRoute roles={reportingRoles}><Dashboard /></RoleRoute> },
+      { path: 'games', element: <RoleRoute roles={['ADMIN', 'MANAGER']}><Games /></RoleRoute> },
+      { path: 'machines', element: <RoleRoute roles={['ADMIN', 'MANAGER']}><Machines /></RoleRoute> },
+      { path: 'audit', element: <RoleRoute roles={['ADMIN', 'MANAGER']}><AuditLog /></RoleRoute> },
       { path: 'users', element: <RoleRoute roles={['ADMIN', 'MANAGER']}><UserList /></RoleRoute> },
       { path: 'orders', element: <RoleRoute roles={orderRoles}><OrdersView /></RoleRoute> },
       { path: 'reports', element: <RoleRoute roles={reportingRoles}><Revenue /></RoleRoute> },

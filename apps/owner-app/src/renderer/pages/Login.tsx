@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react';
-import { Button, Card, Input } from '@happy-casino/ui';
+import { Button, Card, TouchInput } from '@happy-casino/ui';
 import { useAuthStore } from '../store/auth.store';
 
 export function Login() {
@@ -45,8 +45,8 @@ export function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-            <Input label="Apodo" id="login-username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
-            <Input label="Contraseña" id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
+            <TouchInput label="Apodo" id="login-username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onValue={setUsername} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
+            <TouchInput label="Contraseña" id="login-password" type="password" autoComplete="current-password" value={password} onValue={setPassword} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
             {error && <p id="login-error" role="alert" className="rounded-lg border border-casino-red/30 bg-casino-red/10 px-3 py-2.5 text-sm text-red-200">{error}</p>}
             <Button type="submit" fullWidth disabled={isLoading} className="min-h-11 gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-casino-gold">
               {isLoading ? 'Entrando…' : 'Entrar al panel'}

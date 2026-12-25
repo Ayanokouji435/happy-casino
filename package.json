@@ -1,6 +1,6 @@
 {
   "name": "happy-casino",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Happy Casino - Cliente web, Administración web y servidor",
   "workspaces": [

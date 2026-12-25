@@ -1,3 +1,4 @@
+import { ClassicHeading } from './GameArt';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, gamesApi, VIDEO_POKER_PAYOUTS, walletApi } from '@happy-casino/shared';
@@ -244,7 +245,7 @@ function VideoPokerSession() {
   return (
     <div className="mx-auto max-h-[calc(100dvh-4rem)] max-w-5xl overflow-y-auto p-2 sm:p-6">
       <Link to="/lobby" className="text-sm text-casino-gold-light underline">Volver al lobby</Link>
-      <h1 className="mt-3 font-display text-3xl font-bold">Videopóquer · Jotas o mejor</h1>
+      <ClassicHeading id={'videopoker'} title={'Videopóquer · Jotas o mejor'} />
       <p className="mb-5 mt-2 text-gray-300">Recibe cinco cartas y elige cuáles conservar. Puedes cambiar las demás una sola vez con la misma baraja, sin otra apuesta.</p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
@@ -292,7 +293,7 @@ function VideoPokerSession() {
           {round && <section className="space-y-3" aria-labelledby="vp-hand">
             <h2 id="vp-hand" className="text-lg font-semibold">{round.status === 'done' ? 'Mano final' : 'Tu mano'}</h2>
             <p className="text-sm text-gray-300">Apuesta · {formatCredits(round.amount)} créditos demo</p>
-            <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
+            <ul className="vp-hand grid grid-cols-5 gap-1.5 sm:gap-2">
               {round.result.cards.map((card, index) => {
                 const label = `${rankNames[card.rank] ?? card.rank} de ${suitNames[card.suit]}`;
                 const picked = shownHeld.includes(index);

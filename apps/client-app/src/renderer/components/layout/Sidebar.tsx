@@ -1,3 +1,4 @@
+import { kioskMode } from '../../kioskMode';
 import { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
@@ -17,7 +18,7 @@ function FullscreenButton() {
     return () => document.removeEventListener('fullscreenchange', changed);
   }, []);
   const Icon = full ? Minimize : Maximize;
-  if (!document.fullscreenEnabled) return null;
+  if ((kioskMode && full) || !document.fullscreenEnabled) return null;
   return <button type="button" aria-pressed={full} title="Pantalla completa"
     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm text-gray-300 hover:bg-white/5"
     onClick={async () => {
